@@ -22,9 +22,10 @@ export const parseHole = (id: string) => { const [, c, r] = id.split(':'); retur
 export const isRail = (r: Row) => r.length === 2
 
 // Off-board modules
-export const LCD_POS = { x: 640, y: 480 }
+// LCD sits above the Pi with its header on the bottom edge, facing the GPIO header
+export const LCD_POS = { x: 50, y: -210 }
 export const KEYPAD_POS = { x: 1215, y: 40 }
-export const lcdPinXY = (i: number) => ({ x: LCD_POS.x + 36 + i * PITCH, y: LCD_POS.y + 14 }) // i 0..15
+export const lcdPinXY = (i: number) => ({ x: LCD_POS.x + 36 + i * PITCH, y: LCD_POS.y + 168 }) // i 0..15, under the module
 export const keypadPinXY = (i: number) => ({ x: KEYPAD_POS.x + 72 + i * PITCH, y: KEYPAD_POS.y + 352 }) // i 0..7
 
 export function nodeXY(id: string): { x: number; y: number } {

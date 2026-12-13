@@ -18,7 +18,7 @@ export function Canvas() {
   const [cam, setCam] = useState({ x: -20, y: -10, k: 1 })
   const hasLcd = s.parts.some(p => p.type === 'lcd'), hasKeypad = s.parts.some(p => p.type === 'keypad')
   const fit = () => {
-    const x0 = 0, y0 = 20, x1 = hasKeypad ? KEYPAD_POS.x + 290 : BB.x + BB_W + 20, y1 = hasLcd ? LCD_POS.y + 210 : PI.y + PI.h + 110
+    const x0 = 0, y0 = hasLcd ? LCD_POS.y - 10 : 20, x1 = hasKeypad ? KEYPAD_POS.x + 290 : BB.x + BB_W + 20, y1 = PI.y + PI.h + 110
     const k = Math.min(VIEW.w / (x1 - x0), VIEW.h / (y1 - y0)) / 1.04
     setCam({ k, x: (x0 + x1) / 2 - VIEW.w / k / 2, y: (y0 + y1) / 2 - VIEW.h / k / 2 })
   }
@@ -116,11 +116,11 @@ export function Canvas() {
             pressed={s.pressed.has(p.id)} onPress={d => s.press(p.id, d)} tag={!s.powered ? undefined : p.type === 'led' && diagMap[p.id] === 'ok' ? (s.result.leds[p.id]?.on ? 'ok' : 'idle') : diagMap[p.id]} />
         })}
 
-        {s.wires.map(w => { const a = nodeXY(w.a), b = nodeXY(w.b); return (
+        {s.wires.map(w => { const flip = w.a.startsWith('t:lcd'); const a = nodeXY(flip ? w.b : w.a), b = nodeXY(flip ? w.a : w.b), below = (flip ? w.a : w.b).startsWith('t:lcd'); return (
           <g key={w.id} className={`wire${s.selected === w.id ? ' is-selected' : ''}`} onPointerDown={e => { e.stopPropagation(); useBench.setState({ selected: w.id, pending: null }) }}>
-            <path d={wirePath(a, b)} stroke="#0008" strokeWidth={6} fill="none" transform="translate(0 2)" />
-            <path d={wirePath(a, b)} stroke={w.color} strokeWidth={4.2} fill="none" strokeLinecap="round" />
-            <path d={wirePath(a, b)} stroke="#fff3" strokeWidth={1.2} fill="none" transform="translate(-0.8 -0.8)" />
+            <path d={wirePath(a, b, below)} stroke="#0008" strokeWidth={6} fill="none" transform="translate(0 2)" />
+            <path d={wirePath(a, b, below)} stroke={w.color} strokeWidth={4.2} fill="none" strokeLinecap="round" />
+            <path d={wirePath(a, b, below)} stroke="#fff3" strokeWidth={1.2} fill="none" transform="translate(-0.8 -0.8)" />
             {[[w.a, a], [w.b, b]].map(([id, p]: any, i) => (id as string).startsWith('h:')
               ? <g key={i}><rect x={p.x - 3.2} y={p.y - 9} width={6.4} height={9} rx={1} fill={w.color} /><rect x={p.x - 3.2} y={p.y - 9} width={6.4} height={9} rx={1} fill="#000" opacity=".25" /><rect x={p.x - 1} y={p.y - 2} width={2} height={3} fill="#cfd3d6" /></g>
               : <g key={i}><rect x={p.x - 4.6} y={p.y - 7.4} width={9.2} height={11} rx={1} fill="#000" opacity=".35" transform="translate(1 2)" /><rect x={p.x - 4.6} y={p.y - 7.4} width={9.2} height={11} rx={1} fill="#151515" /><rect x={p.x - 4.6} y={p.y - 7.4} width={9.2} height={2.2} rx={1} fill="#3a3a3a" /><rect x={p.x - 1.4} y={p.y - 1.4} width={2.8} height={2.8} fill="#050505" /><rect x={p.x - 4.6} y={p.y + 2.2} width={9.2} height={1.4} fill={w.color} /></g>)}
@@ -138,7 +138,8 @@ export function Canvas() {
   )
 }
 
-export function wirePath(a: { x: number; y: number }, b: { x: number; y: number }) {
+export function wirePath(a: { x: number; y: number }, b: { x: number; y: number }, bBelow = false) {
+  if (bBelow) { const d = Math.max(30, Math.abs(b.y - a.y) * 0.5); return `M${a.x} ${a.y} C${a.x} ${a.y - d} ${b.x} ${b.y + d} ${b.x} ${b.y}` }
   const d = Math.hypot(b.x - a.x, b.y - a.y)
   if (Math.abs(b.y - a.y) > 120) return `M${a.x} ${a.y} C${a.x} ${a.y - 45} ${b.x} ${b.y - 80} ${b.x} ${b.y}`
   const lift = Math.min(90, 18 + d * 0.22)
@@ -359,15 +360,14 @@ function LcdModule({ id }: { id: string }) {
   }, [lcd, powered, backlight])
   return (
     <g>
-      <text x={LCD_POS.x + 36} y={LCD_POS.y - 4} className="silk dark">{LCD_PINS.map((n, i) => i % 2 ? '' : '').join('')}</text>
-      {LCD_PINS.map((n, i) => { const p = lcdPinXY(i); return <text key={n} x={p.x} y={p.y - 10} className="pin-tiny" textAnchor="middle">{n}</text> })}
-      <foreignObject x={LCD_POS.x} y={LCD_POS.y + 26} width={340} height={150} onPointerDown={e => { e.stopPropagation(); useBench.setState({ selected: id }) }}>
+      {LCD_PINS.map((n, i) => { const p = lcdPinXY(i); return <text key={n} x={p.x} y={p.y + 15} className="pin-tiny" textAnchor="middle">{n}</text> })}
+      <foreignObject x={LCD_POS.x} y={LCD_POS.y} width={340} height={150} onPointerDown={e => { e.stopPropagation(); useBench.setState({ selected: id }) }}>
         <div className={`lcd-host${sel ? ' is-selected' : ''}`}>
           {/* @ts-ignore */}
           <wokwi-lcd1602 ref={ref} pins="none" color="black" background="green" />
         </div>
       </foreignObject>
-      {powered && !lcd.display && <text x={LCD_POS.x + 170} y={LCD_POS.y + 190} className="hint dark" textAnchor="middle">Powered · waiting for 0x0C (display ON)</text>}
+      {powered && !lcd.display && <text x={LCD_POS.x + 170} y={LCD_POS.y - 8} className="hint dark" textAnchor="middle">Powered · waiting for 0x0C (display ON)</text>}
     </g>
   )
 }
