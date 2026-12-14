@@ -66,24 +66,29 @@ export default function Bench() {
     s.toast('info', 'No room left on the breadboard.')
   }
   const selPart = s.parts.find(p => p.id === s.selected); const selWire = s.wires.find(w => w.id === s.selected)
+  const activeLab = LABS.find(([id]) => id === s.activeLab)
 
   return (
     <div className="bench">
       <div className="toolbar">
-        <Dropdown label="Lab" value={<span>{LABS.find(([id]) => id === s.activeLab)?.[1] ?? 'Choose a lab…'}</span>}>
-          {close => LABS.map(([id, label]) => <button key={id} role="menuitem" className={s.activeLab === id ? 'is-on' : ''} onClick={() => { close(); if (s.powered) s.setPower(false); s.load(PRESETS[id]().parts, PRESETS[id]().wires); useBench.setState({ activeLab: id }) }}>{label}<small>loads its wiring + code</small></button>)}
-        </Dropdown>
-        <div className="tool-spacer" />
-        <button className={`power-btn${s.powered ? ' on' : ''}${s.booting ? ' booting' : ''}`} onClick={() => s.setPower(!(s.powered || s.booting))} aria-pressed={s.powered} title="Plug / unplug the 5 V supply">
-          <Power size={15} /> {s.powered ? 'On' : s.booting ? 'Booting…' : 'Off'}
-        </button>
-        <Dropdown label="Jumper" value={<><span className="swatch-dot" style={{ background: s.wireColor }} />{COLOR_NAMES[s.wireColor] ?? 'Colour'}</>}>
-          {close => WIRE_COLORS.map(c => <button key={c} role="menuitemradio" aria-checked={s.wireColor === c} className={s.wireColor === c ? 'is-on' : ''} onClick={() => { useBench.setState({ wireColor: c }); close() }}><span className="swatch-dot" style={{ background: c }} />{COLOR_NAMES[c]}</button>)}
-        </Dropdown>
-        <button className="icon-tool" onClick={() => { if (confirm('Remove every part and wire from the bench?')) s.clear() }} title="Clear bench" aria-label="Clear bench"><Trash2 size={16} /></button>
-        <button className="icon-tool" onClick={togglePanel} aria-pressed={panelOpen} aria-controls="bench-panel" title={panelOpen ? 'Hide sidebar' : 'Show sidebar'} aria-label={panelOpen ? 'Hide sidebar' : 'Show sidebar'}>
-          {panelOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
-        </button>
+        <div className="toolbar-left">
+          <Dropdown label="" value={<span>{activeLab?.[1].split(' · ')[0] ?? 'Choose a lab…'}</span>}>
+            {close => LABS.map(([id, label]) => <button key={id} role="menuitem" className={s.activeLab === id ? 'is-on' : ''} onClick={() => { close(); if (s.powered) s.setPower(false); s.load(PRESETS[id]().parts, PRESETS[id]().wires); useBench.setState({ activeLab: id }) }}>{label.split(' · ')[0]}</button>)}
+          </Dropdown>
+        </div>
+        <div className="toolbar-title" aria-live="polite">{activeLab?.[1].split(' · ')[1] ?? 'Simulator'}</div>
+        <div className="toolbar-right">
+          <button className={`power-btn${s.powered ? ' on' : ''}${s.booting ? ' booting' : ''}`} onClick={() => s.setPower(!(s.powered || s.booting))} aria-pressed={s.powered} title="Plug / unplug the 5 V supply">
+            <Power size={15} /> {s.powered ? 'On' : s.booting ? 'Booting…' : 'Off'}
+          </button>
+          <Dropdown label="Jumper" value={<><span className="swatch-dot" style={{ background: s.wireColor }} />{COLOR_NAMES[s.wireColor] ?? 'Colour'}</>}>
+            {close => WIRE_COLORS.map(c => <button key={c} role="menuitemradio" aria-checked={s.wireColor === c} className={s.wireColor === c ? 'is-on' : ''} onClick={() => { useBench.setState({ wireColor: c }); close() }}><span className="swatch-dot" style={{ background: c }} />{COLOR_NAMES[c]}</button>)}
+          </Dropdown>
+          <button className="icon-tool" onClick={() => { if (confirm('Remove every part and wire from the bench?')) s.clear() }} title="Clear bench" aria-label="Clear bench"><Trash2 size={16} /></button>
+          <button className="icon-tool" onClick={togglePanel} aria-pressed={panelOpen} aria-controls="bench-panel" title={panelOpen ? 'Hide sidebar' : 'Show sidebar'} aria-label={panelOpen ? 'Hide sidebar' : 'Show sidebar'}>
+            {panelOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
+          </button>
+        </div>
       </div>
 
       <div className={`bench-main${panelOpen ? '' : ' panel-hidden'}`}>

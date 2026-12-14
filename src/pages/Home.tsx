@@ -27,7 +27,6 @@ export default function Home() {
             <div className="lab-actions">
               <Link to={`/lab/${l.id}`} className="btn small">Lesson</Link>
               <Link to={`/bench?lab=${l.id}&load=1`} className="btn small">Simulator</Link>
-              <span className="muted small">{SCENARIOS.filter(s => s.lab === l.id).length} exam tasks</span>
             </div>
           </article>))}
       </section>
@@ -37,7 +36,13 @@ export default function Home() {
         <div><Terminal size={18} /><h3>Type it</h3><p>A real SSH-style terminal: nano, gcc with genuine error messages, ./program, Ctrl+C, gpio readall.</p></div>
         <div><ClipboardCheck size={18} /><h3>Get checked</h3><p>{SCENARIOS.length} exam-style tasks — broken wiring, wrong pins, compile errors — checked live as you work.</p></div>
       </section>
-      <footer className="foot">Built for the Microprocessors &amp; Interfacing practical. Progress and files stay in this browser.</footer>
+      <footer className="foot">
+        <p className="foot-blessing" lang="ar" dir="rtl">اللهم صلِّ وسلم على نبينا محمد ﷺ</p>
+        <div className="foot-bottom">
+          <span>Built for the Microprocessors &amp; Interfacing practical. Progress and files stay in this browser.</span>
+          <span className="foot-credit">Unofficial <span aria-hidden="true">·</span> For FCIS 2028</span>
+        </div>
+      </footer>
     </main>
   )
 }
