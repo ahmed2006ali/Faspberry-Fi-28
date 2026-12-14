@@ -155,7 +155,7 @@ const SMD: [number, number, number, number][] = [
   ...Array.from({ length: 4 }, (_, i) => [63, 25 + i * 2, 1, 1] as [number, number, number, number]),
   ...Array.from({ length: 6 }, (_, i) => [9 + (i % 3) * 2, 21 + Math.floor(i / 3) * 2, 0, 1] as [number, number, number, number]),
   ...Array.from({ length: 5 }, (_, i) => [16 + i * 1.6, 47.5, 0, i % 2] as [number, number, number, number]),
-  ...Array.from({ length: 4 }, (_, i) => [41 + i * 1.6, 9, 0, 1] as [number, number, number, number]),
+  ...Array.from({ length: 4 }, (_, i) => [41 + i * 1.6, 15, 0, 1] as [number, number, number, number]),
 ]
 const VIAS: [number, number][] = [[18, 22], [19, 27], [19, 31], [38.5, 21], [40, 31], [43, 27], [48, 30], [50, 24], [61, 22], [61, 36], [27, 40], [33, 40], [12, 36], [14, 40], [46, 20], [30, 19], [24, 19], [58, 16], [64, 19], [44, 36]]
 const TRACES: [number, number][][] = [
@@ -229,14 +229,16 @@ export function PiBoard({ powered, booting, onPower, running }: { powered: boole
       {R(24.5, 45.5, 15, 11.2, 'url(#steelTop)', .5)}{[2, 4.5, 7].map(t => R(26.5, 45.5 + t, 11, .4, '#9aa0a6', .2, { key: t }))}{R(25.6, 55.2, 12.8, 1.6, '#111', .2)}
       {R(50, 41.2, 7, 15, '#000', .8, { opacity: .3, transform: 'translate(2 3)' })}
       {R(50, 41, 7, 15, 'url(#jack)', .8)}{R(50.6, 42, 5.8, 1.2, '#3a3a3a', .2)}<circle cx={X(53.5)} cy={Y(56.3)} r={L(3)} fill="#141414" /><circle cx={X(53.5)} cy={Y(56.3)} r={L(1.3)} fill="#050505" />
-      {/* Raspberry Pi logo (silkscreen outline) */}
-      <g transform={`translate(${X(18.6)} ${Y(9.6)}) scale(${L(.11)})`} fill="none" stroke="#f1f3ee" strokeWidth="1.6" opacity=".9">
-        <path d="M-6 -12c3 1 5 3 6 6c1 -3 3 -5 6 -6M0 -6c-3 -3 -9 -3 -9 1c0 3 4 4 9 3c5 1 9 0 9 -3c0 -4 -6 -4 -9 -1z" />
-        <circle cx="0" cy="6" r="4" /><circle cx="-7" cy="4" r="3.5" /><circle cx="7" cy="4" r="3.5" /><circle cx="-5" cy="12" r="3.5" /><circle cx="5" cy="12" r="3.5" /><circle cx="0" cy="16" r="3.2" />
+      {/* Faspberry Fi logo: a mango outline in silkscreen */}
+      <g transform={`translate(${X(18.6)} ${Y(9.8)}) scale(${L(.11)})`} fill="none" stroke="#f1f3ee" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" opacity=".92">
+        <path d="M-1 -9C7 -11 13 -3 11 6C9 14 0 18 -6 15C-12 12 -12 3 -9 -3C-7 -7 -4 -8 -1 -9Z" />
+        <path d="M-6 9C-3 12 2 12 5 9" opacity=".7" />
+        <path d="M0 -9C0 -12 1 -14 3 -15" />
+        <path d="M2 -14C6 -19 12 -18 14 -15C10 -12 5 -12 2 -14Z" />
       </g>
       {/* silkscreen */}
-      <text x={X(23)} y={Y(9.6)} className="silk">Raspberry Pi 3 Model B V1.2</text>
-      <text x={X(23)} y={Y(11.9)} className="silk">© Raspberry Pi 2015</text>
+      <text x={X(23)} y={Y(9.6)} className="silk">Faspberry Fi 3 Model B V1.2</text>
+      <text x={X(23)} y={Y(11.9)} className="silk">© Faspberry Fi 2015</text>
       {/* surface-mount scatter */}
       {SMD.map(([mx, my, vw, c], i) => <rect key={i} x={X(mx)} y={Y(my)} width={L(vw ? 0.6 : 1.1)} height={L(vw ? 1.1 : 0.6)} rx={L(.1)} fill={c ? '#c8a870' : '#2b2b2b'} />)}
       {/* PWR (red) and ACT (green) LEDs on the left edge */}
