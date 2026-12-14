@@ -238,7 +238,7 @@ export function PiBoard({ powered, booting, onPower, running }: { powered: boole
       </g>
       {/* silkscreen */}
       <text x={X(23)} y={Y(9.6)} className="silk">Faspberry Fi 3 Model B V1.2</text>
-      <text x={X(23)} y={Y(11.9)} className="silk">© Faspberry Fi 2015</text>
+      <text x={X(23)} y={Y(11.9)} className="silk">© Faspberry Fi 2028</text>
       {/* surface-mount scatter */}
       {SMD.map(([mx, my, vw, c], i) => <rect key={i} x={X(mx)} y={Y(my)} width={L(vw ? 0.6 : 1.1)} height={L(vw ? 1.1 : 0.6)} rx={L(.1)} fill={c ? '#c8a870' : '#2b2b2b'} />)}
       {/* PWR (red) and ACT (green) LEDs on the left edge */}
