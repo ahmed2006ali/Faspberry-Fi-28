@@ -34,7 +34,7 @@ export default function Lesson() {
           <Link className="btn primary block" to={`/bench?lab=${l.id}&load=1`}>Open simulator with {l.num} wiring</Link>
           <ul className="rail-tasks">{SCENARIOS.filter(s => s.lab === l.id).map(s => <li key={s.id}><Link to={`/bench?task=${s.id}&mode=try`}><Wrench size={13} />{s.title}</Link><Link className="rail-watch" to={`/bench?task=${s.id}&mode=watch`} title="Watch the worked solution"><Eye size={13} /></Link></li>)}</ul>
         </div>
-        <div className="rail-block"><h3><Package size={14} /> On the bench</h3><ul className="rail-parts">{l.parts.map(p => <li key={p}>{p}</li>)}</ul></div>
+        <div className="rail-block"><h3><Package size={14} /> Components used</h3><ul className="rail-parts">{l.parts.map(p => <li key={p}>{p}</li>)}</ul></div>
         <div className="rail-block world"><h3>Where it's used</h3>{l.world.map(w => <div key={w.title} className="world-item"><b>{w.title}</b><p>{w.text}</p></div>)}</div>
       </aside>
     </main>
