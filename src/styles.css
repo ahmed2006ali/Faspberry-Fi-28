@@ -530,3 +530,5 @@ html, body { background-color: var(--bg); }
 .dd-menu button:hover { background: var(--raised); } .dd-menu button.is-on { color: var(--gold); }
 .swatch-dot { width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 1px var(--line-2); flex: none; }
 .toolbar { overflow: visible; }
+.bench-main.panel-hidden { grid-template-columns: minmax(0, 1fr); }
+.panel-toggle { margin-left: auto; white-space: nowrap; }

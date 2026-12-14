@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
-import { Power, Trash2, RotateCcw, FlipHorizontal2, CircleCheck, Circle, Lightbulb, FileCode2, Cable, TriangleAlert, Wrench, Eye, ChevronDown } from 'lucide-react'
+import { Power, Trash2, RotateCcw, FlipHorizontal2, CircleCheck, Circle, Lightbulb, FileCode2, Cable, TriangleAlert, Wrench, Eye, ChevronDown, PanelRightClose, PanelRightOpen } from 'lucide-react'
 import { Canvas } from '../bench/Canvas'
 import { PiTerminal, shellRef } from '../term/Terminal'
 import { CodePane } from '../term/CodePane'
@@ -40,6 +40,8 @@ export default function Bench() {
   const s = useBench()
   const scenario = SCENARIOS.find(x => x.id === sp.get('task')) ?? null
   const [tab, setTab] = useState<'task' | 'parts' | 'inspect'>(scenario ? 'task' : 'parts')
+  const [panelOpen, setPanelOpen] = useState(() => { try { return localStorage.getItem('pibench.panel') !== '0' } catch { return true } })
+  const togglePanel = () => setPanelOpen(o => { try { localStorage.setItem('pibench.panel', o ? '0' : '1') } catch { /* */ } return !o })
   const [, force] = useState(0)
   useEffect(() => { const t = setInterval(() => force(x => x + 1), 500); return () => clearInterval(t) }, [])
 
@@ -78,15 +80,18 @@ export default function Bench() {
           {close => WIRE_COLORS.map(c => <button key={c} role="menuitemradio" aria-checked={s.wireColor === c} className={s.wireColor === c ? 'is-on' : ''} onClick={() => { useBench.setState({ wireColor: c }); close() }}><span className="swatch-dot" style={{ background: c }} />{COLOR_NAMES[c]}</button>)}
         </Dropdown>
         <button className="ghost" onClick={() => { if (confirm('Remove every part and wire from the bench?')) s.clear() }}><Trash2 size={15} /> Clear bench</button>
+        <button className="ghost panel-toggle" onClick={togglePanel} aria-pressed={panelOpen} aria-controls="bench-panel" title={panelOpen ? 'Hide sidebar' : 'Show sidebar'}>
+          {panelOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />} {panelOpen ? 'Hide sidebar' : 'Show sidebar'}
+        </button>
       </div>
 
-      <div className="bench-main">
+      <div className={`bench-main${panelOpen ? '' : ' panel-hidden'}`}>
         <div className="bench-stage">
           <Canvas />
           <BenchCheck />
           <div className="toasts">{s.toasts.map(t => <div key={t.id} className={`toast ${t.kind}`}>{t.kind !== 'info' && <TriangleAlert size={15} />}{t.msg}</div>)}</div>
         </div>
-        <aside className="panel">
+        {panelOpen && <aside className="panel" id="bench-panel">
           <div className="tabs" role="tablist">
             {(['task', 'parts', 'inspect'] as const).map(t => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t === 'task' ? 'Exam tasks' : t === 'parts' ? 'Parts' : 'Inspect'}{t === 'inspect' && s.result.hazards.length > 0 && <span className="dot" />}</button>)}
           </div>
@@ -133,7 +138,7 @@ export default function Bench() {
               <h4>Live GPIO</h4>
               <GpioTable />
             </div>)}
-        </aside>
+        </aside>}
       </div>
       <div className="bench-bottom"><CodePane /><div className="bench-term"><PiTerminal /></div></div>
     </div>
