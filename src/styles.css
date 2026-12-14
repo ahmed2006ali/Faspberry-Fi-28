@@ -532,3 +532,9 @@ html, body { background-color: var(--bg); }
 .toolbar { overflow: visible; }
 .bench-main.panel-hidden { grid-template-columns: minmax(0, 1fr); }
 .panel-toggle { margin-left: auto; white-space: nowrap; }
+/* Lesson sidebar task rows: one divider per row, icon centred on the same line */
+.rail-tasks li { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line); }
+.rail-tasks li a, .rail-tasks .rail-watch { border-bottom: 0; }
+.rail-tasks li a:first-child { flex: 1; min-width: 0; }
+.rail-tasks .rail-watch { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 6px; flex: none; }
+.rail-tasks .rail-watch:hover { background: var(--raised); }
