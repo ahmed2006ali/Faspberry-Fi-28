@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
-import { Power, Trash2, RotateCcw, FlipHorizontal2, CircleCheck, Circle, Lightbulb, FileCode2, Cable, TriangleAlert, Wrench, Eye } from 'lucide-react'
+import { Power, Trash2, RotateCcw, FlipHorizontal2, CircleCheck, Circle, Lightbulb, FileCode2, Cable, TriangleAlert, Wrench, Eye, ChevronDown } from 'lucide-react'
 import { Canvas } from '../bench/Canvas'
 import { PiTerminal, shellRef } from '../term/Terminal'
 import { CodePane } from '../term/CodePane'
@@ -12,6 +12,26 @@ import { PRESETS, CODE } from '../content/presets'
 import { SCENARIOS, Scenario } from '../content/scenarios'
 import { SOLUTIONS } from '../content/solutions'
 import { HEADER } from '../sim/pins'
+
+const COLOR_NAMES: Record<string, string> = { '#d9412b': 'Red', '#1f1f1f': 'Black', '#e8a33a': 'Orange', '#2f7de1': 'Blue', '#3fa34d': 'Green', '#f2f2ee': 'White', '#9056c9': 'Purple', '#e2c42f': 'Yellow' }
+
+/** Small toolbar dropdown: closes on outside click or Escape. */
+function Dropdown({ label, value, children }: { label: string; value: React.ReactNode; children: (close: () => void) => React.ReactNode }) {
+  const [open, setOpen] = useState(false); const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const off = (e: Event) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('pointerdown', off); document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('pointerdown', off); document.removeEventListener('keydown', esc) }
+  }, [open])
+  return (
+    <div className="dd" ref={ref}>
+      <button className="dd-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(o => !o)}><span className="tool-label">{label}</span>{value}<ChevronDown size={14} /></button>
+      {open && <div className="dd-menu" role="menu">{children(() => setOpen(false))}</div>}
+    </div>
+  )
+}
 
 const LABS = [['lab6', 'Lab 6 · LED'], ['lab7', 'Lab 7 · 7-segment'], ['lab8', 'Lab 8 · Keypad'], ['lab9', 'Lab 9 · LCD']] as const
 
@@ -51,14 +71,12 @@ export default function Bench() {
         <button className={`power-btn${s.powered ? ' on' : ''}${s.booting ? ' booting' : ''}`} onClick={() => s.setPower(!(s.powered || s.booting))} aria-pressed={s.powered}>
           <Power size={16} /> {s.powered ? 'Powered · 5 V' : s.booting ? 'Booting…' : 'Unplugged'}
         </button>
-        <div className="tool-group" role="group" aria-label="Load reference wiring">
-          <span className="tool-label">Reference wiring</span>
-          {LABS.map(([id, label]) => <button key={id} className="chip" onClick={() => { if (s.powered) s.toast('warn', 'Unplug the Pi before rewiring.'); s.load(PRESETS[id]().parts, PRESETS[id]().wires); useBench.setState({ activeLab: id }) }}>{label}</button>)}
-        </div>
-        <div className="tool-group" role="radiogroup" aria-label="Jumper colour">
-          <span className="tool-label">Jumper</span>
-          {WIRE_COLORS.map(c => <button key={c} className={`swatch${s.wireColor === c ? ' is-on' : ''}`} style={{ background: c }} aria-label={`Wire colour ${c}`} onClick={() => useBench.setState({ wireColor: c })} />)}
-        </div>
+        <Dropdown label="Reference wiring" value={<span>{LABS.find(([id]) => id === s.activeLab)?.[1] ?? 'Choose a lab…'}</span>}>
+          {close => LABS.map(([id, label]) => <button key={id} role="menuitem" className={s.activeLab === id ? 'is-on' : ''} onClick={() => { close(); if (s.powered) s.toast('warn', 'Unplug the Pi before rewiring.'); s.load(PRESETS[id]().parts, PRESETS[id]().wires); useBench.setState({ activeLab: id }) }}>{label}</button>)}
+        </Dropdown>
+        <Dropdown label="Jumper" value={<><span className="swatch-dot" style={{ background: s.wireColor }} />{COLOR_NAMES[s.wireColor] ?? 'Colour'}</>}>
+          {close => WIRE_COLORS.map(c => <button key={c} role="menuitemradio" aria-checked={s.wireColor === c} className={s.wireColor === c ? 'is-on' : ''} onClick={() => { useBench.setState({ wireColor: c }); close() }}><span className="swatch-dot" style={{ background: c }} />{COLOR_NAMES[c]}</button>)}
+        </Dropdown>
         <button className="ghost" onClick={() => { if (confirm('Remove every part and wire from the bench?')) s.clear() }}><Trash2 size={15} /> Clear bench</button>
       </div>
 

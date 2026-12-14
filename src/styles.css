@@ -522,3 +522,11 @@ html, body { background-color: var(--bg); }
   .theme-btn { flex: none; }
   .nav-menu { left: 0; }
 }
+.dd { position: relative; }
+.dd-btn { display: inline-flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--surface); color: var(--text); font-size: 13px; white-space: nowrap; }
+.dd-btn:hover, .dd-btn[aria-expanded='true'] { background: var(--raised); } .dd-btn .tool-label { margin: 0; } .dd-btn svg { color: var(--muted); }
+.dd-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; min-width: 180px; padding: 4px; background: var(--surface); border: 1px solid var(--line-2); border-radius: 8px; box-shadow: 0 16px 36px -14px #000a; display: flex; flex-direction: column; animation: toastIn .18s var(--ease); }
+.dd-menu button { display: flex; align-items: center; gap: 9px; padding: 7px 10px; border: 0; border-radius: 6px; background: none; color: var(--text); font-size: 13px; text-align: left; }
+.dd-menu button:hover { background: var(--raised); } .dd-menu button.is-on { color: var(--gold); }
+.swatch-dot { width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 1px var(--line-2); flex: none; }
+.toolbar { overflow: visible; }
