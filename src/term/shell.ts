@@ -143,7 +143,7 @@ export class Shell {
         const { dir } = this.parent(abs); if (dir?.t === 'd') dir.c[name] = { t: 'd', c: { build: { t: 'f', data: '#!/bin/sh', exec: 'build' }, 'README.md': { t: 'f', data: '# WiringPi\nGPIO Interface library for the Raspberry Pi.\n' }, wiringPi: { t: 'd', c: {} }, gpio: { t: 'd', c: {} }, examples: { t: 'd', c: {} } } }
         this.save(); return true
       }
-      case 'gcc': case 'cc': return this.gcc(args, w)
+      case 'gcc': case 'cc': { const ok = this.gcc(args, w); useBench.setState({ build: ok ? 'ok' : 'error' }); return ok }
       case 'gpio': return this.gpio(args, w)
       case 'python': case 'python3': w(`${C.d}Python is outside this lab — we write C with wiringPi.${C.x}\n`); return true
     }

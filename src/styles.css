@@ -538,3 +538,8 @@ html, body { background-color: var(--bg); }
 .rail-tasks li a:first-child { flex: 1; min-width: 0; }
 .rail-tasks .rail-watch { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 6px; flex: none; }
 .rail-tasks .rail-watch:hover { background: var(--raised); }
+.tool-spacer { flex: 1; }
+.icon-tool { display: grid; place-items: center; width: 32px; height: 30px; border-radius: 6px; border: 1px solid transparent; background: none; color: var(--muted); flex: none; }
+.icon-tool:hover { color: var(--text); background: var(--surface); border-color: var(--line-2); } .icon-tool[aria-pressed='false'] { color: var(--gold); }
+.dd-menu button small { margin-left: auto; padding-left: 12px; color: var(--faint); font-size: 11px; }
+.power-btn { padding: 5px 10px; }

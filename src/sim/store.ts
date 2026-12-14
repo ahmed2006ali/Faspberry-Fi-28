@@ -12,7 +12,7 @@ interface BenchState {
   gpio: Record<number, Gpio>; pressed: Set<string>; lcd: LcdState
   wireColor: string; pending: string | null; selected: string | null
   ledToggles: Record<string, number>; segFrames: string[]
-  toasts: Toast[]; result: EvalResult; running: string | null; activeLab: string | null
+  toasts: Toast[]; result: EvalResult; running: string | null; activeLab: string | null; build: 'none' | 'ok' | 'error'
   // actions
   recompute(): void
   addPart(p: Omit<Part, 'id'>): string | null
@@ -36,7 +36,7 @@ const persist = (s: { parts: Part[]; wires: Wire[] }) => { try { localStorage.se
 export const useBench = create<BenchState>((set, get) => ({
   parts: saved?.parts ?? [], wires: saved?.wires ?? [], powered: false, booting: false,
   gpio: {}, pressed: new Set(), lcd: lcdInit(), wireColor: WIRE_COLORS[0], pending: null, selected: null,
-  ledToggles: {}, segFrames: [], toasts: [], running: null, activeLab: null,
+  ledToggles: {}, segFrames: [], toasts: [], running: null, activeLab: null, build: 'none',
   result: evaluate(saved?.parts ?? [], saved?.wires ?? [], {}, false, new Set()),
 
   recompute() {
@@ -108,7 +108,7 @@ export const useBench = create<BenchState>((set, get) => ({
   resetGpio() { set({ gpio: {} }); get().recompute() },
   press(key, down) { const p = new Set(get().pressed); down ? p.add(key) : p.delete(key); set({ pressed: p }); get().recompute() },
   load(parts, wires) {
-    set({ parts, wires: wires.map(w => ({ ...w, id: nid('w') })), pending: null, selected: null, ledToggles: {}, segFrames: [], lcd: lcdInit() })
+    set({ build: 'none', parts, wires: wires.map(w => ({ ...w, id: nid('w') })), pending: null, selected: null, ledToggles: {}, segFrames: [], lcd: lcdInit() })
     persist(get()); get().recompute()
   },
   clear() { set({ parts: [], wires: [], pending: null, selected: null }); persist(get()); get().recompute() },

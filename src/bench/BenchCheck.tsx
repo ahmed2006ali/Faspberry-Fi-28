@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronUp, Stethoscope } from 'lucide-react'
 import { useBench } from '../sim/store'
 import { diagnose } from '../sim/diagnose'
@@ -7,12 +7,22 @@ import { diagnose } from '../sim/diagnose'
 export function BenchCheck() {
   const s = useBench()
   const [open, setOpen] = useState(() => { try { return localStorage.getItem('pibench.check') !== '0' } catch { return true } })
+  const ref = useRef<HTMLDivElement>(null)
+  // Collapse when you click elsewhere, press Escape or move focus away
+  useEffect(() => {
+    if (!open) return
+    const close = () => setOpen(false)
+    const out = (e: Event) => { if (ref.current && !ref.current.contains(e.target as Node)) close() }
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
+    document.addEventListener('pointerdown', out, true); document.addEventListener('focusin', out); document.addEventListener('keydown', key)
+    return () => { document.removeEventListener('pointerdown', out, true); document.removeEventListener('focusin', out); document.removeEventListener('keydown', key) }
+  }, [open])
   const diags = useMemo(() => diagnose(s), [s.parts, s.wires, s.result, s.gpio, s.powered, s.running, s.lcd, s.ledToggles]) // eslint-disable-line
   if (!diags.length) return null
   const faults = diags.filter(d => d.status === 'fault').length
   const toggle = () => { setOpen(o => { try { localStorage.setItem('pibench.check', o ? '0' : '1') } catch { /* */ } return !o }) }
   return (
-    <div className={`bench-check${open ? ' is-open' : ''}`} onPointerDown={e => e.stopPropagation()}>
+    <div ref={ref} className={`bench-check${open ? ' is-open' : ''}`} onPointerDown={e => e.stopPropagation()}>
       <button className="bc-head" onClick={toggle} aria-expanded={open}>
         <Stethoscope size={14} /> Bench check
         <span className={`bc-sum ${faults ? 'fault' : 'ok'}`}>{faults ? `${faults} problem${faults > 1 ? 's' : ''}` : 'no faults'}</span>

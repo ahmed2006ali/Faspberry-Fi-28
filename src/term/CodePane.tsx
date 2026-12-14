@@ -105,7 +105,7 @@ export function CodePane() {
         </div>
       </div>
       {path ? (
-        <div className="code-editor"><CodeMirror value={text} height="100%" theme={theme} extensions={[cpp(), cHighlight, keys]} basicSetup={{ foldGutter: false, autocompletion: true }} onChange={v => { setText(v); setMsg('') }} /></div>
+        <div className="code-editor"><CodeMirror value={text} height="100%" theme={theme} extensions={[cpp(), cHighlight, keys]} basicSetup={{ foldGutter: false, autocompletion: true }} onChange={v => { setText(v); setMsg(''); if (useBench.getState().build !== 'none') useBench.setState({ build: 'none' }) }} /></div>
       ) : (
         <div className="code-empty"><p>Open a lab template to start writing:</p><div className="row-wrap">{(Object.keys(CODE) as (keyof typeof CODE)[]).map(l => <button key={l} className="chip" onClick={() => starter(l)}>{l}/{CODE[l].file}</button>)}</div><p className="muted">Or create one in the terminal with <code>nano blink.c</code>.</p></div>
       )}

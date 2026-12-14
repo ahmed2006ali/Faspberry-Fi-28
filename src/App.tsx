@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Sun, Moon, ChevronDown } from 'lucide-react'
 import { Routes, Route, NavLink, Link, useLocation } from 'react-router-dom'
 import Home from './pages/Home'
@@ -8,6 +8,17 @@ import { LESSONS } from './content/lessons'
 
 export default function App() {
   const loc = useLocation()
+  const labsRef = useRef<HTMLDetailsElement>(null)
+  // Close the Labs menu on outside click, Escape, focus leaving it, or navigation
+  useEffect(() => {
+    const close = () => labsRef.current?.removeAttribute('open')
+    const down = (e: Event) => { if (labsRef.current && !labsRef.current.contains(e.target as Node)) close() }
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
+    const focus = (e: FocusEvent) => { if (labsRef.current && !labsRef.current.contains(e.target as Node)) close() }
+    document.addEventListener('pointerdown', down, true); document.addEventListener('keydown', key); document.addEventListener('focusin', focus)
+    return () => { document.removeEventListener('pointerdown', down, true); document.removeEventListener('keydown', key); document.removeEventListener('focusin', focus) }
+  }, [])
+  useEffect(() => { labsRef.current?.removeAttribute('open') }, [loc.pathname])
   const [theme, setTheme] = useState<'light' | 'dark'>(() => { try { const t = localStorage.getItem('pibench.theme'); if (t === 'light' || t === 'dark') return t } catch { /* */ } return matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark' })
   useEffect(() => { document.documentElement.dataset.theme = theme; try { localStorage.setItem('pibench.theme', theme) } catch { /* */ } }, [theme])
   return (
@@ -17,7 +28,7 @@ export default function App() {
           <span>faspberry-fi</span>
         </Link>
         <nav className="topnav" aria-label="Main navigation">
-          <details className={`nav-dropdown${loc.pathname.startsWith('/lab/') ? ' is-active' : ''}`}>
+          <details ref={labsRef} className={`nav-dropdown${loc.pathname.startsWith('/lab/') ? ' is-active' : ''}`}>
             <summary>Labs <ChevronDown size={14} aria-hidden="true" /></summary>
             <div className="nav-menu">
               {LESSONS.map(l => <NavLink key={l.id} to={`/lab/${l.id}`} onClick={e => e.currentTarget.closest('details')?.removeAttribute('open')}>
