@@ -26,7 +26,7 @@ export default function Home() {
             <div className="lab-text"><h2><Link to={`/lab/${l.id}`}>{l.title}</Link></h2><p>{l.summary}</p></div>
             <div className="lab-actions">
               <Link to={`/lab/${l.id}`} className="btn small">Lesson</Link>
-              <Link to={`/bench?lab=${l.id}&load=1`} className="btn small">Bench</Link>
+              <Link to={`/bench?lab=${l.id}&load=1`} className="btn small">Simulator</Link>
               <span className="muted small">{SCENARIOS.filter(s => s.lab === l.id).length} exam tasks</span>
             </div>
           </article>))}

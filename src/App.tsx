@@ -25,7 +25,7 @@ export default function App() {
               </NavLink>)}
             </div>
           </details>
-          <NavLink to="/bench" className="nav-bench">Lab bench</NavLink>
+          <NavLink to="/bench" className="nav-bench">Simulator</NavLink>
         </nav>
         <button className="theme-btn" onClick={() => setTheme(t => (t === 'dark' ? 'light' : 'dark'))} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}>{theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}</button>
       </header>
