@@ -88,7 +88,7 @@ export function diagnose({ parts, result: r, gpio, powered, running, lcd, ledTog
       const rowsOut = [0, 1, 2, 3].every(i => { const h = pinsFor(`t:keypad:${i}`, r, parts).find(x => x.kind === 'gpio'); return h && gpio[h.bcm!]?.mode === 'OUT' })
       if (!loose.length && !rowsOut) reasons.push(`Rows are not outputs yet — pinMode(rows[i], 1) runs when your program starts.${notRunning}`)
       if (unfinished && running) reasons.push(unfinished.trim())
-      if (stuckRows.length) reasons.push(`${stuckRows.join(', ')} stayed HIGH after Scan_Keypad() returned. Set the row LOW before return — otherwise, while that row is still HIGH, pressing a key in it is read as a key in another row (e.g. 4 is read as 1).`)
+      if (stuckRows.length) reasons.push(`${stuckRows.join(', ')} stayed HIGH after Scan_Keypad() returned — set the row LOW before return. Keys will usually still print correctly (the next scan resets the row about 0.2 s later), but a key pressed in that row before then is read as a key in another row (e.g. 4 is read as 1). The same happens on the real Pi, so fix it before the exam.`)
       out.push({ id: p.id, title, status: loose.length || stuckRows.length ? 'fault' : rowsOut && running ? 'ok' : 'idle', state: running ? 'Scanning' : 'Idle', reasons: reasons.length ? reasons : ['Press keys — the scan reads them.'] })
     }
   }
