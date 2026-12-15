@@ -271,9 +271,9 @@ export function Breadboard() {
       <rect x={x + .5} y={y + .5} width={BB_W - 1} height={BB_H - 1} rx={8.5} fill="none" stroke="#fff" strokeOpacity=".8" />
       <rect x={x} y={y + 52} width={BB_W} height={2} fill="#ddd8cb" /><rect x={x} y={y + 252} width={BB_W} height={2} fill="#ddd8cb" />
       <rect x={x + 6} y={y + 148} width={BB_W - 12} height={12} rx={3} fill="url(#groove)" />
-      {[[y + 12, '#d8433a'], [y + 48, '#3a6fd8'], [y + 260, '#d8433a'], [y + 296, '#3a6fd8']].map(([yy, c], i) => <line key={i} x1={x + 26} x2={x + BB_W - 14} y1={yy as number} y2={yy as number} stroke={c as string} strokeWidth={1.6} />)}
+      {[[y + 12, '#d8433a'], [y + 48, '#3a6fd8'], [y + 260, '#d8433a'], [y + 296, '#3a6fd8']].map(([yy, c], i) => <line key={i} x1={x + 26} x2={x + BB_W - 14} y1={yy as number} y2={yy as number} stroke={c as string} strokeWidth={2.2} />)}
       {[['+', y + 22, '#d8433a'], ['−', y + 38, '#3a6fd8'], ['+', y + 270, '#d8433a'], ['−', y + 286, '#3a6fd8']].map(([t, yy, c], i) => <text key={i} x={x + 14} y={(yy as number) + 4} className="bb-label strong" fill={c as string}>{t}</text>)}
-      {(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'] as Row[]).map(r => <g key={r}><text x={x + 16} y={holeXY(1, r).y + 3.5} className="bb-label">{r}</text><text x={x + BB_W - 12} y={holeXY(1, r).y + 3.5} className="bb-label">{r}</text></g>)}
+      {(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'] as Row[]).map(r => <g key={r}><text x={x + 16} y={holeXY(1, r).y + 3.5} className="bb-label row">{r.toUpperCase()}</text><text x={x + BB_W - 12} y={holeXY(1, r).y + 3.5} className="bb-label row">{r.toUpperCase()}</text></g>)}
       {cols.filter(c => c === 1 || c % 5 === 0).map(c => <g key={c}><text x={holeXY(c, 'a').x} y={y + 64} className="bb-label" textAnchor="middle">{c}</text><text x={holeXY(c, 'j').x} y={y + 249} className="bb-label" textAnchor="middle">{c}</text></g>)}
     </g>
   )
@@ -403,12 +403,12 @@ export function BenchDefs() {
     <defs>
           <pattern id="mat" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="var(--mat-dot)" /></pattern>
           <pattern id="mat5" width="80" height="80" patternUnits="userSpaceOnUse"><path d="M80 0H0V80" fill="none" stroke="var(--mat-line)" strokeWidth="1" /></pattern>
-          <linearGradient id="pcb" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stopColor="#1f9d52" /><stop offset=".6" stopColor="#1a8a47" /><stop offset="1" stopColor="#15763c" /></linearGradient>
+          <linearGradient id="pcb" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stopColor="#27b85a" /><stop offset=".55" stopColor="#1fa64e" /><stop offset="1" stopColor="#188f42" /></linearGradient>
           <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fbe7a6" /><stop offset=".45" stopColor="#d9ad4f" /><stop offset="1" stopColor="#8f6a22" /></linearGradient>
           <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#eef0f2" /><stop offset=".5" stopColor="#b9bec4" /><stop offset="1" stopColor="#8d939a" /></linearGradient>
           <linearGradient id="plastic" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2c2c2e" /><stop offset="1" stopColor="#0d0d0e" /></linearGradient>
           <linearGradient id="chip" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#3b3d40" /><stop offset=".5" stopColor="#232426" /><stop offset="1" stopColor="#16171a" /></linearGradient>
-          <linearGradient id="bb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fbf9f4" /><stop offset="1" stopColor="#e9e5da" /></linearGradient>
+          <linearGradient id="bb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffffff" /><stop offset="1" stopColor="#f1f1ee" /></linearGradient>
           <linearGradient id="groove" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#c9c3b4" /><stop offset=".5" stopColor="#ded9cc" /><stop offset="1" stopColor="#f0ece2" /></linearGradient>
           <linearGradient id="resBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#f0dcb0" /><stop offset=".45" stopColor="#d8bb82" /><stop offset="1" stopColor="#a98a52" /></linearGradient>
           <linearGradient id="leg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#8c9196" /><stop offset=".5" stopColor="#e4e7ea" /><stop offset="1" stopColor="#8c9196" /></linearGradient>
