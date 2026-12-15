@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import '@wokwi/elements'
 import { useBench } from '../sim/store'
 import { HEADER } from '../sim/pins'
-import { PI, MM, HDR, PITCH, BB, BB_W, BB_H, ROWS, Row, VIEW, headerXY, holeXY, holeId, nodeXY, nearestHole, LCD_POS, KEYPAD_POS, lcdPinXY, keypadPinXY, isRail } from '../sim/layout'
+import { Mod, modulePos, setModulePos, saveLayout, applySavedLayout, resetLayout, isDefaultLayout, PI, MM, HDR, PITCH, BB, BB_W, BB_H, ROWS, Row, VIEW, headerXY, holeXY, holeId, nodeXY, nearestHole, LCD_POS, KEYPAD_POS, lcdPinXY, keypadPinXY, isRail } from '../sim/layout'
 import { Part, legs, LCD_PINS, KEYPAD_PINS } from '../sim/parts'
 import { lcdLines } from '../sim/lcd'
 import { diagnose } from '../sim/diagnose'
@@ -15,10 +15,17 @@ export function Canvas() {
   const [mouse, setMouse] = useState<{ x: number; y: number } | null>(null)
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number; col: number; row: Row } | null>(null)
   const [hover, setHover] = useState<string | null>(null)
+  useState(() => { applySavedLayout(); return 0 })        // restore your module positions before the first draw
+  const [, bumpLayout] = useState(0)
+  const modDrag = useRef<{ m: Mod; sx: number; sy: number; ox: number; oy: number } | null>(null)
+  const startModDrag = (e: React.PointerEvent, m: Mod) => { e.stopPropagation(); const p = pt(e); const o = modulePos(m); modDrag.current = { m, sx: p.x, sy: p.y, ox: o.x, oy: o.y }; useBench.setState({ pending: null }) }
   const [cam, setCam] = useState({ x: -20, y: -10, k: 1 })
   const hasLcd = s.parts.some(p => p.type === 'lcd'), hasKeypad = s.parts.some(p => p.type === 'keypad')
   const fit = () => {
-    const x0 = 0, y0 = hasKeypad ? KEYPAD_POS.y - 10 : hasLcd ? LCD_POS.y - 10 : 20, x1 = BB.x + BB_W + 20, y1 = PI.y + PI.h + 110
+    const boxes = [[PI.x, PI.y, PI.x + PI.w, PI.y + PI.h + 100], [BB.x, BB.y, BB.x + BB_W, BB.y + BB_H]]
+    if (hasLcd) boxes.push([LCD_POS.x - 24, LCD_POS.y - 10, LCD_POS.x + 340, LCD_POS.y + 190])
+    if (hasKeypad) boxes.push([KEYPAD_POS.x - 24, KEYPAD_POS.y - 10, KEYPAD_POS.x + 270, KEYPAD_POS.y + 375])
+    const x0 = Math.min(...boxes.map(b => b[0])) - 20, y0 = Math.min(...boxes.map(b => b[1])) - 10, x1 = Math.max(...boxes.map(b => b[2])) + 20, y1 = Math.max(...boxes.map(b => b[3])) + 10
     const k = Math.min(VIEW.w / (x1 - x0), VIEW.h / (y1 - y0)) / 1.04
     setCam({ k, x: (x0 + x1) / 2 - VIEW.w / k / 2, y: (y0 + y1) / 2 - VIEW.h / k / 2 })
   }
@@ -52,6 +59,7 @@ export function Canvas() {
   const wired = useMemo(() => { const c = new Set<string>(); s.wires.forEach(w => { c.add(w.a); c.add(w.b) }); return c }, [s.wires])
 
   const onMove = (e: React.PointerEvent) => {
+    if (modDrag.current) { const p = pt(e); const d = modDrag.current; setModulePos(d.m, d.ox + p.x - d.sx, d.oy + p.y - d.sy); bumpLayout(n => n + 1); return }
     if (pan.current) {
       const u = 1 / svg.current!.getScreenCTM()!.a; const dx = (e.clientX - pan.current.sx) * u, dy = (e.clientY - pan.current.sy) * u
       if (Math.abs(dx) + Math.abs(dy) > 3) pan.current.moved = true
@@ -61,7 +69,7 @@ export function Canvas() {
     const p = pt(e); setMouse(p)
     if (drag) { const h = nearestHole(p.x - drag.dx, p.y - drag.dy); if (h) setDrag({ ...drag, col: h.col, row: h.row }) }
   }
-  const onUp = () => { if (pan.current) { if (!pan.current.moved) useBench.setState({ selected: null, pending: null }); pan.current = null } if (drag) { const ok = s.movePart(drag.id, drag.col, drag.row); if (!ok) s.toast('info', 'Those holes are taken or off the board — the part went back.'); setDrag(null) } }
+  const onUp = () => { if (modDrag.current) { modDrag.current = null; saveLayout(); bumpLayout(n => n + 1) } if (pan.current) { if (!pan.current.moved) useBench.setState({ selected: null, pending: null }); pan.current = null } if (drag) { const ok = s.movePart(drag.id, drag.col, drag.row); if (!ok) s.toast('info', 'Those holes are taken or off the board — the part went back.'); setDrag(null) } }
   const startDrag = (e: React.PointerEvent, p: Part) => {
     e.stopPropagation(); useBench.setState({ selected: p.id, pending: null })
     const a = holeXY(p.col, p.row); const m = pt(e); setDrag({ id: p.id, dx: m.x - a.x, dy: m.y - a.y, col: p.col, row: p.row })
@@ -91,7 +99,7 @@ export function Canvas() {
         <rect x={-3000} y={-3000} width={8000} height={8000} fill="url(#mat)" />
         <rect x={-3000} y={-3000} width={8000} height={8000} fill="url(#mat5)" />
 
-        <PiBoard powered={s.powered} booting={s.booting} running={!!s.running} onPower={() => s.setPower(!(s.powered || s.booting))} />
+        <PiBoard powered={s.powered} booting={s.booting} running={!!s.running} onPower={() => s.setPower(!(s.powered || s.booting))} onDragStart={e => startModDrag(e, 'pi')} />
         {HEADER.map(h => { const { x, y } = headerXY(h.phys); return (
           <g key={h.phys}>
             <rect x={x - 3.4} y={y - 2.6} width={6.8} height={6.8} rx={.6} fill="#000" opacity=".45" />
@@ -104,11 +112,13 @@ export function Canvas() {
           
           </g>
 
-        <Breadboard />
+        <Breadboard onDragStart={e => startModDrag(e, 'bb')} />
         {ROWS.map(r => Array.from({ length: BB.cols }, (_, i) => { const c = i + 1; const id = holeId(c, r); if (covered.has(id)) return null; const { x, y } = holeXY(c, r); return node(id, x, y, `${isRail(r) ? (r.endsWith('p') ? '+ rail' : '− rail') : `Row ${r.toUpperCase()}, column ${c}`}`, 'node hole') }))}
 
+        {lcd && <Grip x={LCD_POS.x - 22} y={LCD_POS.y + 20} onDown={e => startModDrag(e, 'lcd')} />}
         {lcd && <LcdModule id={lcd.id} />}
         {lcd && LCD_PINS.map((n, i) => { const { x, y } = lcdPinXY(i); return <g key={n}><rect x={x - 6} y={y - 6} width={12} height={12} fill="#141414" />{node(`t:lcd:${i}`, x, y, `LCD pin ${i + 1} · ${n}`, 'node pin')}</g> })}
+        {keypad && <Grip x={KEYPAD_POS.x - 22} y={KEYPAD_POS.y + 30} onDown={e => startModDrag(e, 'keypad')} />}
         {keypad && <KeypadModule id={keypad.id} />}
         {keypad && KEYPAD_PINS.map((n, i) => { const { x, y } = keypadPinXY(i); return <g key={n}><rect x={x - 6} y={y - 6} width={12} height={12} fill="#141414" /><text x={x} y={y + 18} className="silk dark" textAnchor="middle">{n}</text>{node(`t:keypad:${i}`, x, y, `Keypad ${n} (pin ${i + 1})`, 'node pin')}</g> })}
 
@@ -131,6 +141,7 @@ export function Canvas() {
         {pendingXY && mouse && <path d={wirePath(pendingXY, mouse)} stroke={s.wireColor} strokeWidth={4} strokeDasharray="6 5" fill="none" pointerEvents="none" opacity={.85} />}
       </svg>
       {s.running && <div className="run-badge" role="status"><span className="run-dot" />Running <code>{s.running}</code><button onClick={() => (window as any).__pibInterrupt?.()}>Stop · Ctrl+C</button></div>}
+      {!isDefaultLayout() && <button className="layout-reset" onPointerDown={e => e.stopPropagation()} onClick={() => { resetLayout(); bumpLayout(n => n + 1); setTimeout(fit, 0) }}>Reset layout</button>}
       <div className="zoom-ctl" onPointerDown={e => e.stopPropagation()}>
         <button aria-label="Zoom out" onClick={() => zoomAt(cam.x + VIEW.w / cam.k / 2, cam.y + VIEW.h / cam.k / 2, 1 / 1.25)}>−</button>
         <button className="zoom-val" aria-label="Fit bench to view" title="Fit to view" onClick={fit}>{Math.round(cam.k * 100)}%</button>
@@ -138,6 +149,17 @@ export function Canvas() {
       </div>
       <div className="canvas-hud" aria-live="polite">{hover ?? (s.pending ? 'Now click where the other end goes · Esc cancels' : 'Click a pin or hole to start a jumper · drag parts · drag empty space to pan · scroll to zoom · Del removes · R flips LED')}</div>
     </div>
+  )
+}
+
+/** Drag handle for modules whose own surface is interactive (LCD, keypad). */
+function Grip({ x, y, onDown }: { x: number; y: number; onDown: (e: React.PointerEvent) => void }) {
+  return (
+    <g className="grip" onPointerDown={onDown}>
+      <title>Drag to move</title>
+      <rect x={x} y={y} width={16} height={46} rx={5} />
+      {[0, 1, 2].map(r => [0, 1].map(c => <circle key={`${r}${c}`} cx={x + 5 + c * 6} cy={y + 15 + r * 8} r={1.6} />))}
+    </g>
   )
 }
 
@@ -167,14 +189,14 @@ const TRACES: [number, number][][] = [
   [[22, 30], [15, 30], [13, 28], [13, 19]], [[26, 23], [26, 14], [28, 12]], [[33, 23], [33, 17], [35, 15], [44, 15]], [[22, 34], [10, 34], [8, 36], [8, 40]],
 ]
 
-export function PiBoard({ powered, booting, onPower, running }: { powered: boolean; booting: boolean; onPower: () => void; running?: boolean }) {
+export function PiBoard({ powered, booting, onPower, running, onDragStart }: { powered: boolean; booting: boolean; onPower: () => void; running?: boolean; onDragStart?: (e: React.PointerEvent) => void }) {
   // Drawn from the Raspberry Pi 3 Model B mechanical drawing (85 × 56 mm, header along the top edge)
   const { x, y, w, h } = PI
   const X = (mm: number) => x + mm * MM, Y = (mm: number) => y + mm * MM, L = (mm: number) => mm * MM
   const on = powered || booting
   const R = (mx: number, my: number, mw: number, mh: number, fill: string, rx = 0.3, extra: { key?: string | number } & Record<string, unknown> = {}) => { const { key, ...rest } = extra; return <rect key={key} x={X(mx)} y={Y(my)} width={L(mw)} height={L(mh)} rx={L(rx)} fill={fill} {...rest} /> }
   return (
-    <g>
+    <g className={onDragStart ? "movable" : undefined} onPointerDown={onDragStart}>
       <rect x={x + 4} y={y + 9} width={w} height={h} rx={L(3)} fill="#000" opacity=".35" filter="url(#bloom)" />
       {/* SD card peeking out of the underside slot */}
       {R(-2.6, 22, 4, 11.5, '#1f3f86', 0.8)}{R(-2.6, 22, 1.2, 11.5, '#16306a', 0.4)}
@@ -261,11 +283,11 @@ export function PiBoard({ powered, booting, onPower, running }: { powered: boole
   )
 }
 
-export function Breadboard() {
+export function Breadboard({ onDragStart }: { onDragStart?: (e: React.PointerEvent) => void } = {}) {
   const x = BB.x, y = BB.y
   const cols = Array.from({ length: BB.cols }, (_, i) => i + 1)
   return (
-    <g pointerEvents="none">
+    <g className={onDragStart ? "movable" : undefined} pointerEvents={onDragStart ? undefined : "none"} onPointerDown={onDragStart}>
       <rect x={x + 3} y={y + 7} width={BB_W} height={BB_H} rx={9} fill="#000" opacity=".3" filter="url(#bloom)" />
       <rect x={x} y={y} width={BB_W} height={BB_H} rx={9} fill="url(#bb)" />
       <rect x={x + .5} y={y + .5} width={BB_W - 1} height={BB_H - 1} rx={8.5} fill="none" stroke="#fff" strokeOpacity=".8" />

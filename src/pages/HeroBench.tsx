@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { BenchDefs, PiBoard, Breadboard, PartView, wirePath } from '../bench/Canvas'
 import { HEADER } from '../sim/pins'
-import { headerXY, nodeXY, holeXY, ROWS, BB } from '../sim/layout'
+import { headerXY, nodeXY, holeXY, ROWS, BB, applyDefaultLayout } from '../sim/layout'
 import { PRESETS } from '../content/presets'
 
 const lab = PRESETS.lab6()
@@ -9,6 +9,7 @@ const PIN = { '3v3': '#e08a2e', '5v': '#d63a2f', gnd: '#2a2a2a', gpio: '#3f9a5a'
 
 /** A live, non-interactive render of the Lab 6 bench using the same parts as the simulator. */
 export function HeroBench() {
+  applyDefaultLayout()   // the preview always shows the standard layout
   const [on, setOn] = useState(true); const [lines, setLines] = useState(0)
   useEffect(() => { const t = setInterval(() => setOn(v => !v), 500); const l = setInterval(() => setLines(n => Math.min(n + 1, 4)), 700); return () => { clearInterval(t); clearInterval(l) } }, [])
   const cmds = ['$ nano blink.c', '$ gcc blink.c -o blink -lwiringPi', '$ ./blink', 'Blinking... press Ctrl+C to stop']

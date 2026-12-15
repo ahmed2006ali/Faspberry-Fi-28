@@ -683,3 +683,10 @@ text.chip { font-family: var(--sans); font-size: 8.5px; font-weight: 600; fill: 
 .leg-label { font-family: var(--sans); font-size: 9.5px; font-weight: 600; fill: #3d3d3d; } .leg-label.light { fill: #eeeeee; font-size: 8px; }
 .pin-tiny { font-family: var(--sans); font-size: 7.5px; font-weight: 600; fill: #e8ece9; }
 .node.hole { fill: #2f2f2f; }
+
+/* Movable modules */
+.movable { cursor: grab; } .movable:active { cursor: grabbing; }
+.grip { cursor: grab; } .grip rect { fill: var(--surface); stroke: var(--line-2); } .grip circle { fill: var(--muted); }
+.grip:hover rect { stroke: var(--gold); } .grip:hover circle { fill: var(--gold); }
+.layout-reset { position: absolute; right: 12px; bottom: 72px; padding: 5px 10px; border-radius: 7px; border: 1px solid var(--line-2); background: var(--surface); color: var(--text); font-size: 12px; box-shadow: 0 6px 18px -8px #0006; }
+.layout-reset:hover { background: var(--raised); }

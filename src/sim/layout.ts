@@ -44,3 +44,29 @@ export function nearestHole(x: number, y: number) {
   }
   return best && best.d < 14 ? best : null
 }
+
+// ---- Movable modules: the Pi, breadboard, LCD and keypad can be dragged around the bench.
+// Positions live in the objects above (mutated in place) so every pin/hole/wire follows instantly.
+export type Mod = 'pi' | 'bb' | 'lcd' | 'keypad'
+const DEFAULT_POS: Record<Mod, { x: number; y: number }> = { pi: { x: 24, y: 40 }, bb: { x: 640, y: 40 }, lcd: { x: 50, y: -210 }, keypad: { x: 70, y: -372 } }
+const target = (m: Mod) => (m === 'pi' ? PI : m === 'bb' ? BB : m === 'lcd' ? LCD_POS : KEYPAD_POS)
+export const modulePos = (m: Mod) => ({ x: target(m).x, y: target(m).y })
+export function setModulePos(m: Mod, x: number, y: number) {
+  const t = target(m); t.x = Math.round(x); t.y = Math.round(y)
+  if (m === 'pi') { HDR.x = PI.x + 8 * MM; HDR.yEven = PI.y + 2.23 * MM; HDR.yOdd = PI.y + 4.77 * MM }
+}
+export function saveLayout() {
+  try { localStorage.setItem('pibench.layout', JSON.stringify(Object.fromEntries((Object.keys(DEFAULT_POS) as Mod[]).map(m => [m, modulePos(m)])))) } catch { /* */ }
+}
+export function resetLayout() { for (const m of Object.keys(DEFAULT_POS) as Mod[]) setModulePos(m, DEFAULT_POS[m].x, DEFAULT_POS[m].y); saveLayout() }
+export const isDefaultLayout = () => (Object.keys(DEFAULT_POS) as Mod[]).every(m => { const p = modulePos(m); return p.x === DEFAULT_POS[m].x && p.y === DEFAULT_POS[m].y })
+/** The simulator uses your saved layout; the homepage preview always uses the default one. */
+export function applySavedLayout() {
+  for (const m of Object.keys(DEFAULT_POS) as Mod[]) setModulePos(m, DEFAULT_POS[m].x, DEFAULT_POS[m].y)
+  try {
+    const saved = JSON.parse(localStorage.getItem('pibench.layout') || 'null')
+    if (saved) for (const m of Object.keys(DEFAULT_POS) as Mod[]) if (saved[m] && Number.isFinite(saved[m].x) && Number.isFinite(saved[m].y)) setModulePos(m, saved[m].x, saved[m].y)
+  } catch { /* */ }
+}
+export function applyDefaultLayout() { for (const m of Object.keys(DEFAULT_POS) as Mod[]) setModulePos(m, DEFAULT_POS[m].x, DEFAULT_POS[m].y) }
+applySavedLayout()
