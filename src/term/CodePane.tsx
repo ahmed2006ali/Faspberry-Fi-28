@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import CodeMirror from '@uiw/react-codemirror'
 import { cpp } from '@codemirror/lang-cpp'
 import { cHighlight } from './cmTheme'
@@ -33,28 +33,45 @@ export function CodePane() {
   const [msg, setMsg] = useState('')
   const dirty = text !== saved
   const activeLab = useBench(s => s.activeLab)
-  // When a lab or task is loaded, open that lab's program (creating it from the template if needed)
-  useEffect(() => {
-    if (!activeLab || !(activeLab in CODE)) return
-    const lab = activeLab as keyof typeof CODE; const p = `${HOME}/${lab}/${CODE[lab].file}`
-    if (path === p) return
+  // Live copy of the editor state: timers and listeners must never act on a stale snapshot,
+  // or they can put one file's text into the editor while another file is selected.
+  const cur = useRef({ path, text, saved }); cur.current = { path, text, saved }
+
+  const load = (p: string) => {
+    const n = shellRef.current.node(p); const t = n && n.t === 'f' ? n.data : ''
+    cur.current = { path: p, text: t, saved: t }
+    setPath(p); setText(t); setSaved(t); try { localStorage.setItem('pibench.editfile', p) } catch { /* */ }
+  }
+  const openLab = (lab: keyof typeof CODE) => {
+    const p = `${HOME}/${lab}/${CODE[lab].file}`
+    if (cur.current.path === p) return
     if (!shellRef.current.node(`${HOME}/${lab}`)) shellRef.current.exec(`mkdir ${HOME}/${lab}`)
     if (!shellRef.current.node(p)) shellRef.current.writeFile(p, CODE[lab].starter)
-    if (dirty && path) shellRef.current.writeFile(path, text)
+    const c = cur.current; if (c.path && c.text !== c.saved) shellRef.current.writeFile(c.path, c.text)   // keep unsaved work
     setFiles(listC()); load(p); setMsg(`Opened ${short(p)} for ${lab.replace('lab', 'Lab ')}`)
-  }, [activeLab]) // eslint-disable-line
-
-  const load = (p: string) => { const n = shellRef.current.node(p); const t = n && n.t === 'f' ? n.data : ''; setPath(p); setText(t); setSaved(t); try { localStorage.setItem('pibench.editfile', p) } catch { /* */ } }
-  useEffect(() => { const f = listC(); setFiles(f); if (path && f.includes(path)) load(path); else if (f[0]) load(f[0]) }, []) // eslint-disable-line
-  // pick up files created in the terminal (nano, scenarios) and outside edits
+  }
+  // On first show: the loaded lab's file wins over the last file you had open
+  useEffect(() => {
+    const f = listC(); setFiles(f)
+    const lab = useBench.getState().activeLab
+    if (lab && lab in CODE) openLab(lab as keyof typeof CODE)
+    else if (cur.current.path && f.includes(cur.current.path)) load(cur.current.path)
+    else if (f[0]) load(f[0])
+  }, []) // eslint-disable-line
+  // When a lab or task is loaded, open that lab's program (creating it from the template if needed)
+  useEffect(() => { if (activeLab && activeLab in CODE) openLab(activeLab as keyof typeof CODE) }, [activeLab]) // eslint-disable-line
+  // Pick up files created in the terminal (nano, tasks) and edits made there to the open file
   useEffect(() => {
     const t = setInterval(() => {
       const f = listC(); setFiles(prev => (prev.join() === f.join() ? prev : f))
-      if (path && !dirty) { const n = shellRef.current.node(path); if (n && n.t === 'f' && n.data !== saved) { setText(n.data); setSaved(n.data) } }
-      if (!path && f[0]) load(f[0])
+      const c = cur.current
+      if (!c.path) { if (f[0]) load(f[0]); return }
+      if (c.text !== c.saved) return                       // never overwrite unsaved typing
+      const n = shellRef.current.node(c.path)
+      if (n && n.t === 'f' && n.data !== c.saved) { cur.current = { path: c.path, text: n.data, saved: n.data }; setText(n.data); setSaved(n.data) }
     }, 1000)
     return () => clearInterval(t)
-  }, [path, dirty, saved]) // eslint-disable-line
+  }, []) // eslint-disable-line
 
   const save = () => { if (!path) return false; shellRef.current.writeFile(path, text); setSaved(text); setMsg(`Saved ${short(path)}`); return true }
   const dir = path.slice(0, path.lastIndexOf('/')); const file = path.slice(path.lastIndexOf('/') + 1); const exe = file.replace(/\.c$/, '')
@@ -105,7 +122,7 @@ export function CodePane() {
         </div>
       </div>
       {path ? (
-        <div className="code-editor"><CodeMirror value={text} height="100%" theme={theme} extensions={[cpp(), cHighlight, keys]} basicSetup={{ foldGutter: false, autocompletion: true }} onChange={v => { setText(v); setMsg(''); if (useBench.getState().build !== 'none') useBench.setState({ build: 'none' }) }} /></div>
+        <div className="code-editor"><CodeMirror key={path} value={text} height="100%" theme={theme} extensions={[cpp(), cHighlight, keys]} basicSetup={{ foldGutter: false, autocompletion: true }} onChange={v => { setText(v); setMsg(''); if (useBench.getState().build !== 'none') useBench.setState({ build: 'none' }) }} /></div>
       ) : (
         <div className="code-empty"><p>Open a lab template to start writing:</p><div className="row-wrap">{(Object.keys(CODE) as (keyof typeof CODE)[]).map(l => <button key={l} className="chip" onClick={() => starter(l)}>{l}/{CODE[l].file}</button>)}</div><p className="muted">Or create one in the terminal with <code>nano blink.c</code>.</p></div>
       )}
