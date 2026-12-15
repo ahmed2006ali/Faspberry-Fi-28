@@ -115,11 +115,9 @@ export function Canvas() {
         <Breadboard onDragStart={e => startModDrag(e, 'bb')} />
         {ROWS.map(r => Array.from({ length: BB.cols }, (_, i) => { const c = i + 1; const id = holeId(c, r); if (covered.has(id)) return null; const { x, y } = holeXY(c, r); return node(id, x, y, `${isRail(r) ? (r.endsWith('p') ? '+ rail' : '− rail') : `Row ${r.toUpperCase()}, column ${c}`}`, 'node hole') }))}
 
-        {lcd && <Grip x={LCD_POS.x - 22} y={LCD_POS.y + 20} onDown={e => startModDrag(e, 'lcd')} />}
-        {lcd && <LcdModule id={lcd.id} />}
+        {lcd && <LcdModule id={lcd.id} onDragStart={e => startModDrag(e, 'lcd')} />}
         {lcd && LCD_PINS.map((n, i) => { const { x, y } = lcdPinXY(i); return <g key={n}><rect x={x - 6} y={y - 6} width={12} height={12} fill="#141414" />{node(`t:lcd:${i}`, x, y, `LCD pin ${i + 1} · ${n}`, 'node pin')}</g> })}
-        {keypad && <Grip x={KEYPAD_POS.x - 22} y={KEYPAD_POS.y + 30} onDown={e => startModDrag(e, 'keypad')} />}
-        {keypad && <KeypadModule id={keypad.id} />}
+        {keypad && <KeypadModule id={keypad.id} onDragStart={e => startModDrag(e, 'keypad')} />}
         {keypad && KEYPAD_PINS.map((n, i) => { const { x, y } = keypadPinXY(i); return <g key={n}><rect x={x - 6} y={y - 6} width={12} height={12} fill="#141414" /><text x={x} y={y + 18} className="silk dark" textAnchor="middle">{n}</text>{node(`t:keypad:${i}`, x, y, `Keypad ${n} (pin ${i + 1})`, 'node pin')}</g> })}
 
         {s.parts.filter(p => p.type !== 'lcd' && p.type !== 'keypad').map(p => {
@@ -149,17 +147,6 @@ export function Canvas() {
       </div>
       <div className="canvas-hud" aria-live="polite">{hover ?? (s.pending ? 'Now click where the other end goes · Esc cancels' : 'Click a pin or hole to start a jumper · drag parts · drag empty space to pan · scroll to zoom · Del removes · R flips LED')}</div>
     </div>
-  )
-}
-
-/** Drag handle for modules whose own surface is interactive (LCD, keypad). */
-function Grip({ x, y, onDown }: { x: number; y: number; onDown: (e: React.PointerEvent) => void }) {
-  return (
-    <g className="grip" onPointerDown={onDown}>
-      <title>Drag to move</title>
-      <rect x={x} y={y} width={16} height={46} rx={5} />
-      {[0, 1, 2].map(r => [0, 1].map(c => <circle key={`${r}${c}`} cx={x + 5 + c * 6} cy={y + 15 + r * 8} r={1.6} />))}
-    </g>
   )
 }
 
@@ -369,7 +356,7 @@ export function PartView({ p, selected, dragging, onDown, on, over, segs, presse
   return null
 }
 
-function LcdModule({ id }: { id: string }) {
+function LcdModule({ id, onDragStart }: { id: string; onDragStart: (e: React.PointerEvent) => void }) {
   const ref = useRef<any>(null)
   const lcd = useBench(s => s.lcd); const lv = useBench(s => s.result.lcdLevels); const sel = useBench(s => s.selected === id)
   const powered = lv?.[0] === 0 && lv?.[1] === 1
@@ -388,7 +375,7 @@ function LcdModule({ id }: { id: string }) {
   return (
     <g>
       {LCD_PINS.map((n, i) => { const p = lcdPinXY(i); return <text key={n} x={p.x} y={p.y + 15} className="pin-tiny" textAnchor="middle">{n}</text> })}
-      <foreignObject x={LCD_POS.x} y={LCD_POS.y} width={340} height={150} onPointerDown={e => { e.stopPropagation(); useBench.setState({ selected: id }) }}>
+      <foreignObject className="movable" x={LCD_POS.x} y={LCD_POS.y} width={340} height={150} onPointerDown={e => { useBench.setState({ selected: id }); onDragStart(e) }}>
         <div className={`lcd-host${sel ? ' is-selected' : ''}`}>
           {/* @ts-ignore */}
           <wokwi-lcd1602 ref={ref} pins="none" color="black" background="green" />
@@ -399,7 +386,7 @@ function LcdModule({ id }: { id: string }) {
   )
 }
 
-function KeypadModule({ id }: { id: string }) {
+function KeypadModule({ id, onDragStart }: { id: string; onDragStart: (e: React.PointerEvent) => void }) {
   const ref = useRef<any>(null); const press = useBench(s => s.press); const sel = useBench(s => s.selected === id)
   useEffect(() => {
     const el = ref.current; if (!el) return
@@ -411,7 +398,7 @@ function KeypadModule({ id }: { id: string }) {
     return () => { el.removeEventListener('button-press', d); el.removeEventListener('button-release', u) }
   }, [press])
   return (
-    <foreignObject x={KEYPAD_POS.x} y={KEYPAD_POS.y} width={270} height={330} onPointerDown={e => { e.stopPropagation(); useBench.setState({ selected: id }) }}>
+    <foreignObject className="movable" x={KEYPAD_POS.x} y={KEYPAD_POS.y} width={270} height={330} onPointerDown={e => { e.stopPropagation(); useBench.setState({ selected: id }); const onKey = e.nativeEvent.composedPath().some(n => (n as HTMLElement).dataset?.keyName); if (!onKey) onDragStart(e) }}>
       <div className={`keypad-host${sel ? ' is-selected' : ''}`}>
         {/* @ts-ignore */}
         <wokwi-membrane-keypad ref={ref} connector="false" />
