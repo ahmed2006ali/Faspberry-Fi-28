@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { SmallScreenNotice } from './ui/SmallScreenNotice'
 import { enterFullscreen, exitFullscreen, isFullscreen } from './ui/fullscreen'
 import { Sun, Moon, ChevronDown } from 'lucide-react'
 import { Routes, Route, NavLink, Link, useLocation } from 'react-router-dom'
@@ -57,6 +58,7 @@ export default function App() {
         </nav>
         <button className="theme-btn" onClick={() => setTheme(t => (t === 'dark' ? 'light' : 'dark'))} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}>{theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}</button>
       </header>
+      <SmallScreenNotice />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/lab/:id" element={<Lesson />} />
