@@ -690,3 +690,22 @@ text.chip { font-family: var(--sans); font-size: 8.5px; font-weight: 600; fill: 
 .grip:hover rect { stroke: var(--gold); } .grip:hover circle { fill: var(--gold); }
 .layout-reset { position: absolute; right: 12px; bottom: 72px; padding: 5px 10px; border-radius: 7px; border: 1px solid var(--line-2); background: var(--surface); color: var(--text); font-size: 12px; box-shadow: 0 6px 18px -8px #0006; }
 .layout-reset:hover { background: var(--raised); }
+
+/* Editor file menu */
+.file-dd .dd-btn { gap: 7px; padding: 4px 9px; min-width: 0; max-width: 260px; }
+.file-dd .dd-btn svg:first-child { color: var(--gold); flex: none; }
+.fd-name { font-family: var(--mono); font-size: 12.5px; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+.fd-dir { font-size: 11.5px; color: var(--faint); white-space: nowrap; }
+.file-dd .dd-menu { min-width: 220px; max-height: 320px; overflow-y: auto; padding: 6px; }
+.fd-group + .fd-group { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
+.fd-head { padding: 4px 10px 2px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--faint); }
+.file-dd .dd-menu button { gap: 6px; padding: 6px 10px 6px 6px; }
+.fd-check { width: 14px; display: grid; place-items: center; color: var(--gold); flex: none; }
+.fd-file { font-family: var(--mono); font-size: 12.5px; }
+.fd-tag { margin-left: auto; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; color: var(--muted); background: var(--raised); border: 1px solid var(--line); }
+.dd-menu.up { top: auto; bottom: calc(100% + 6px); }
+/* the file menu opens over the board area, so the editor strip must sit above it */
+.bench-bottom { position: relative; z-index: 6; }
+.file-dd .dd-menu { z-index: 50; background: var(--surface); }
+.file-dd .dd-menu { background: #18201c; backdrop-filter: none; }
+:root[data-theme='light'] .file-dd .dd-menu { background: #ffffff; }

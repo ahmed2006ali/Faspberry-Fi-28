@@ -3,7 +3,7 @@ import CodeMirror from '@uiw/react-codemirror'
 import { cpp } from '@codemirror/lang-cpp'
 import { cHighlight } from './cmTheme'
 import { EditorView, keymap } from '@codemirror/view'
-import { Save, Hammer, Play, Square, FilePlus2 } from 'lucide-react'
+import { Save, Hammer, Play, Square, FilePlus2, FileCode2, ChevronDown, Check } from 'lucide-react'
 import { shellRef } from './Terminal'
 import { useBench } from '../sim/store'
 import { CODE } from '../content/presets'
@@ -24,6 +24,49 @@ function listC(): string[] {
   walk(shellRef.current.node(HOME), HOME); return out.sort()
 }
 const short = (p: string) => p.replace(HOME, '~')
+
+/** File menu: files grouped by lab folder, just the file name, the open one ticked. */
+function FilePicker({ files, path, onPick }: { files: string[]; path: string; onPick: (f: string) => void }) {
+  const [open, setOpen] = useState(false); const [up, setUp] = useState(false); const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    // open upwards when there isn't room below (the editor sits low on the page)
+    const r = ref.current!.getBoundingClientRect(); setUp(innerHeight - r.bottom < 330 && r.top > innerHeight - r.bottom)
+    const off = (e: Event) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('pointerdown', off, true); document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('pointerdown', off, true); document.removeEventListener('keydown', esc) }
+  }, [open])
+  const folder = (f: string) => short(f).split('/').slice(1, -1).join('/') || '~'
+  const label = (dir: string) => (/^lab\d+$/.test(dir) ? dir.replace('lab', 'Lab ') : dir === '~' ? 'Home' : dir)
+  const groups = [...new Set(files.map(folder))].map(d => ({ dir: d, files: files.filter(f => folder(f) === d) }))
+  const name = (f: string) => f.split('/').pop()!
+  return (
+    <div className="dd file-dd" ref={ref}>
+      <button className="dd-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(o => !o)} disabled={!files.length}>
+        <FileCode2 size={14} />
+        {path ? <><span className="fd-name">{name(path)}</span><span className="fd-dir">{label(folder(path))}</span></> : <span className="fd-dir">No .c files yet</span>}
+        <ChevronDown size={14} />
+      </button>
+      {open && (
+        <div className={`dd-menu${up ? ' up' : ''}`} role="menu">
+          {groups.map(g => (
+            <div key={g.dir} className="fd-group">
+              <div className="fd-head">{label(g.dir)}</div>
+              {g.files.map(f => (
+                <button key={f} role="menuitemradio" aria-checked={f === path} className={f === path ? 'is-on' : ''} onClick={() => { setOpen(false); onPick(f) }}>
+                  <span className="fd-check">{f === path ? <Check size={13} /> : null}</span>
+                  <span className="fd-file">{name(f).replace(/_mine\.c$/, '.c')}</span>
+                  {/_mine\.c$/.test(f) && <span className="fd-tag">your copy</span>}
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 
 export function CodePane() {
   const powered = useBench(s => s.powered); const running = useBench(s => s.running)
@@ -109,10 +152,7 @@ export function CodePane() {
   return (
     <div className="codepane">
       <div className="code-head">
-        <select value={path} onChange={e => { if (dirty && !confirm('Discard unsaved changes?')) return; load(e.target.value) }} aria-label="Open file">
-          {!files.length && <option value="">No .c files yet</option>}
-          {files.map(f => <option key={f} value={f}>{short(f)}</option>)}
-        </select>
+        <FilePicker files={files} path={path} onPick={f => { if (f === path) return; if (dirty && !confirm('Discard unsaved changes?')) return; load(f) }} />
         <button className="icon-btn" onClick={newFile} title="New file" aria-label="New file"><FilePlus2 size={15} /></button>
         {dirty && <span className="dirty" title="Unsaved changes">●</span>}
         <div className="code-actions">
