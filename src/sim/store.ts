@@ -12,7 +12,7 @@ interface BenchState {
   gpio: Record<number, Gpio>; pressed: Set<string>; lcd: LcdState
   wireColor: string; pending: string | null; selected: string | null
   ledToggles: Record<string, number>; segFrames: string[]
-  toasts: Toast[]; result: EvalResult; running: string | null; activeLab: string | null; build: 'none' | 'ok' | 'error'
+  toasts: Toast[]; result: EvalResult; running: string | null; activeLab: string | null; build: 'none' | 'ok' | 'error'; highSince: Record<number, number>; stuckRows: string[]; runStartedAt: number
   // actions
   recompute(): void
   addPart(p: Omit<Part, 'id'>): string | null
@@ -36,7 +36,7 @@ const persist = (s: { parts: Part[]; wires: Wire[] }) => { try { localStorage.se
 export const useBench = create<BenchState>((set, get) => ({
   parts: saved?.parts ?? [], wires: saved?.wires ?? [], powered: false, booting: false,
   gpio: {}, pressed: new Set(), lcd: lcdInit(), wireColor: WIRE_COLORS[0], pending: null, selected: null,
-  ledToggles: {}, segFrames: [], toasts: [], running: null, activeLab: null, build: 'none',
+  ledToggles: {}, segFrames: [], toasts: [], running: null, activeLab: null, build: 'none', highSince: {}, stuckRows: [], runStartedAt: 0,
   result: evaluate(saved?.parts ?? [], saved?.wires ?? [], {}, false, new Set()),
 
   recompute() {
@@ -100,12 +100,17 @@ export const useBench = create<BenchState>((set, get) => ({
     set({ wires: [...s.wires, w], pending: null }); persist(get()); get().recompute()
   },
   setPower(on) {
-    if (!on) { set({ powered: false, booting: false, gpio: {}, lcd: lcdInit(), running: null }); get().recompute(); return }
+    if (!on) { set({ powered: false, booting: false, gpio: {}, lcd: lcdInit(), running: null, highSince: {}, stuckRows: [] }); get().recompute(); return }
     set({ booting: true })
     setTimeout(() => { if (get().booting) { set({ powered: true, booting: false }); get().recompute() } }, 1600)
   },
-  setGpio(bcm, g) { set({ gpio: { ...get().gpio, [bcm]: { mode: 'IN', value: 0, ...get().gpio[bcm], ...g } } }); get().recompute() },
-  resetGpio() { set({ gpio: {} }); get().recompute() },
+  setGpio(bcm, g) {
+    const prev = get().gpio[bcm]; const next = { mode: 'IN' as const, value: 0 as const, ...prev, ...g }
+    const highSince = { ...get().highSince }
+    if (next.mode === 'OUT' && next.value === 1) { if (!(prev?.mode === 'OUT' && prev.value === 1)) highSince[bcm] = performance.now() } else delete highSince[bcm]
+    set({ gpio: { ...get().gpio, [bcm]: next }, highSince }); get().recompute()
+  },
+  resetGpio() { set({ gpio: {}, highSince: {}, stuckRows: [] }); get().recompute() },
   press(key, down) { const p = new Set(get().pressed); down ? p.add(key) : p.delete(key); set({ pressed: p }); get().recompute() },
   load(parts, wires) {
     set({ build: 'none', parts, wires: wires.map(w => ({ ...w, id: nid('w') })), pending: null, selected: null, ledToggles: {}, segFrames: [], lcd: lcdInit() })

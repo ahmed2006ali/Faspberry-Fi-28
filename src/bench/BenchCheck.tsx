@@ -17,7 +17,7 @@ export function BenchCheck() {
     document.addEventListener('pointerdown', out, true); document.addEventListener('focusin', out); document.addEventListener('keydown', key)
     return () => { document.removeEventListener('pointerdown', out, true); document.removeEventListener('focusin', out); document.removeEventListener('keydown', key) }
   }, [open])
-  const diags = useMemo(() => diagnose(s), [s.parts, s.wires, s.result, s.gpio, s.powered, s.running, s.lcd, s.ledToggles]) // eslint-disable-line
+  const diags = useMemo(() => diagnose(s), [s.parts, s.wires, s.result, s.gpio, s.powered, s.running, s.lcd, s.ledToggles, s.stuckRows]) // eslint-disable-line
   if (!diags.length) return null
   const faults = diags.filter(d => d.status === 'fault').length
   const toggle = () => { setOpen(o => { try { localStorage.setItem('pibench.check', o ? '0' : '1') } catch { /* */ } return !o }) }

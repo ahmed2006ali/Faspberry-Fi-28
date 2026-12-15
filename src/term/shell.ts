@@ -16,7 +16,7 @@ export interface ShellIO { write(s: string): void; openNano(path: string, conten
 export class Shell {
   st = load()
   history: string[] = (() => { try { return JSON.parse(localStorage.getItem('pibench.hist') || '[]') } catch { return [] } })()
-  running = false; abort = false; outLog = ""
+  running = false; abort = false; runId = 0; outLog = ""
   constructor(public io: ShellIO) {}
   save() { try { localStorage.setItem('pibench.fs', JSON.stringify(this.st)); localStorage.setItem('pibench.hist', JSON.stringify(this.history.slice(-200))) } catch { /* */ } }
   reset() { this.st = { root: initialFs(), wp: true, v2: true, cwd: HOME }; this.save() }
@@ -201,14 +201,19 @@ export class Shell {
     const r = compile(src, 'prog.c', { linkWiringPi: true, wiringPiInstalled: true })
     if (!r.program) return false
     let scheme: Scheme = null
-    this.running = true; this.abort = false; useBench.setState({ running: (globalThis as any).__pibRunName || './program' })
+    const myRun = ++this.runId; const stopped = () => this.abort || myRun !== this.runId  // a newer run always ends older ones
+    this.running = true; this.abort = false; useBench.setState({ running: (globalThis as any).__pibRunName || './program', stuckRows: [], runStartedAt: performance.now() })
     const pinToBcm = (pin: number) => toBcm(pin, scheme)
     const hw: Hw = {
       write: s => { this.outLog = (this.outLog + s).slice(-4000); w(s) },
-      sleep: ms => new Promise(res => { const end = performance.now() + ms; const loop = () => { if (this.abort || performance.now() >= end) res(); else setTimeout(loop, Math.min(20, end - performance.now())) }; loop() }),
+      sleep: ms => new Promise(res => {
+        // Rows still HIGH when the program pauses were left on by the scan (see Bench check)
+        if (ms >= 20) { const st = useBench.getState(); const kp = st.parts.find(p => p.type === 'keypad'); if (kp && st.running) { const found: string[] = []; for (let i = 0; i < 4; i++) { const h = HEADER.find(x => x.kind === 'gpio' && st.result.netOf(`p:${x.phys}`) === st.result.netOf(`t:keypad:${i}`)); if (h && st.gpio[h.bcm!]?.mode === 'OUT' && st.gpio[h.bcm!]?.value === 1 && (st.highSince[h.bcm!] ?? 0) >= st.runStartedAt && ![...st.pressed].some(k => k.startsWith(`key:${i}:`))) found.push(`R${i + 1} (GPIO${h.bcm})`) } if (found.some(f => !st.stuckRows.includes(f))) useBench.setState({ stuckRows: [...new Set([...st.stuckRows, ...found])] }) } }
+        const end = performance.now() + ms; const loop = () => { if (stopped() || performance.now() >= end) res(); else setTimeout(loop, Math.min(20, end - performance.now())) }; loop()
+      }),
       setup: s => { scheme = s },
       isSetup: () => scheme !== null,
-      aborted: () => this.abort,
+      aborted: () => stopped(),
       pinMode: (pin, mode) => { const b = pinToBcm(pin); if (b !== undefined) useBench.getState().setGpio(b, { mode: mode === 1 ? 'OUT' : 'IN' }) },
       digitalWrite: (pin, v) => { const b = pinToBcm(pin); if (b !== undefined) useBench.getState().setGpio(b, { value: v ? 1 : 0 }) },
       digitalRead: pin => { const b = pinToBcm(pin); if (b === undefined) return 0; const g = useBench.getState().gpio[b]; if (g?.mode === 'OUT') return g.value; return useBench.getState().result.readBcm(b).v },
@@ -221,7 +226,7 @@ export class Shell {
       if (e instanceof Exit) { if (e.code === 130) w('^C\n'); else if (e.msg) w(e.msg + '\n'); ok = false }
       else { w(`${C.r}simulator error:${C.x} ${(e as Error).message}\n`); ok = false }
     }
-    this.running = false; useBench.setState({ running: null })
+    if (myRun === this.runId) { this.running = false; useBench.setState({ running: null }) }
     return ok
   }
 

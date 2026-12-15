@@ -7,7 +7,7 @@ import { LcdState } from './lcd'
 export type Status = 'ok' | 'idle' | 'fault'
 export interface Diag { id: string; title: string; status: Status; state: string; reasons: string[] }
 
-interface In { ledToggles?: Record<string, number>; parts: Part[]; wires: Wire[]; result: EvalResult; gpio: Record<number, Gpio>; powered: boolean; running: string | null; lcd: LcdState }
+interface In { stuckRows?: string[]; ledToggles?: Record<string, number>; parts: Part[]; wires: Wire[]; result: EvalResult; gpio: Record<number, Gpio>; powered: boolean; running: string | null; lcd: LcdState }
 
 /** Header pins electrically joined to a node, also looking through one resistor. */
 function pinsFor(node: string, r: EvalResult, parts: Part[]) {
@@ -20,7 +20,7 @@ const pinName = (h: typeof HEADER[number]) => (h.kind === 'gpio' ? `GPIO${h.bcm}
 /** True when the running program still contains a template placeholder such as `//your code`. */
 export const placeholderCheck: { fn: (running: string) => boolean } = { fn: () => false }
 
-export function diagnose({ parts, result: r, gpio, powered, running, lcd, ledToggles = {} }: In): Diag[] {
+export function diagnose({ parts, result: r, gpio, powered, running, lcd, ledToggles = {}, stuckRows = [] }: In): Diag[] {
   const out: Diag[] = []
   const unfinished = running && placeholderCheck.fn(running) ? ' Your program still has an empty "//your code" part from the template — write that function, then Stop and Run again (or use the task\'s reference solution).' : ''
   const notRunning = !running ? ' No program is running — run it with ./name (or the Run button).' : ''
@@ -88,7 +88,8 @@ export function diagnose({ parts, result: r, gpio, powered, running, lcd, ledTog
       const rowsOut = [0, 1, 2, 3].every(i => { const h = pinsFor(`t:keypad:${i}`, r, parts).find(x => x.kind === 'gpio'); return h && gpio[h.bcm!]?.mode === 'OUT' })
       if (!loose.length && !rowsOut) reasons.push(`Rows are not outputs yet — pinMode(rows[i], 1) runs when your program starts.${notRunning}`)
       if (unfinished && running) reasons.push(unfinished.trim())
-      out.push({ id: p.id, title, status: loose.length ? 'fault' : rowsOut && running ? 'ok' : 'idle', state: running ? 'Scanning' : 'Idle', reasons: reasons.length ? reasons : ['Press keys — the scan reads them.'] })
+      if (stuckRows.length) reasons.push(`${stuckRows.join(', ')} stayed HIGH after Scan_Keypad() returned. Set the row LOW before return — otherwise, while that row is still HIGH, pressing a key in it is read as a key in another row (e.g. 4 is read as 1).`)
+      out.push({ id: p.id, title, status: loose.length || stuckRows.length ? 'fault' : rowsOut && running ? 'ok' : 'idle', state: running ? 'Scanning' : 'Idle', reasons: reasons.length ? reasons : ['Press keys — the scan reads them.'] })
     }
   }
   return out
