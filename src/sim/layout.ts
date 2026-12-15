@@ -24,7 +24,8 @@ export const isRail = (r: Row) => r.length === 2
 // Off-board modules
 // LCD sits above the Pi with its header on the bottom edge, facing the GPIO header
 export const LCD_POS = { x: 50, y: -210 }
-export const KEYPAD_POS = { x: 1215, y: 40 }
+// Keypad sits above the Pi, its 8-pin connector facing the GPIO pins it uses
+export const KEYPAD_POS = { x: 70, y: -372 }
 export const lcdPinXY = (i: number) => ({ x: LCD_POS.x + 36 + i * PITCH, y: LCD_POS.y + 168 }) // i 0..15, under the module
 export const keypadPinXY = (i: number) => ({ x: KEYPAD_POS.x + 72 + i * PITCH, y: KEYPAD_POS.y + 352 }) // i 0..7
 

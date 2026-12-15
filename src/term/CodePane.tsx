@@ -31,6 +31,7 @@ export function CodePane() {
   const [path, setPath] = useState<string>(() => { try { return localStorage.getItem('pibench.editfile') || '' } catch { return '' } })
   const [text, setText] = useState(''); const [saved, setSaved] = useState('')
   const [msg, setMsg] = useState('')
+  const [rev, setRev] = useState(0)   // bumps on every load from disk → new editor, new undo history
   const dirty = text !== saved
   const activeLab = useBench(s => s.activeLab)
   // Live copy of the editor state: timers and listeners must never act on a stale snapshot,
@@ -40,7 +41,7 @@ export function CodePane() {
   const load = (p: string) => {
     const n = shellRef.current.node(p); const t = n && n.t === 'f' ? n.data : ''
     cur.current = { path: p, text: t, saved: t }
-    setPath(p); setText(t); setSaved(t); try { localStorage.setItem('pibench.editfile', p) } catch { /* */ }
+    setPath(p); setText(t); setSaved(t); setRev(r => r + 1); try { localStorage.setItem('pibench.editfile', p) } catch { /* */ }
   }
   const openLab = (lab: keyof typeof CODE) => {
     const p = `${HOME}/${lab}/${CODE[lab].file}`
@@ -68,7 +69,7 @@ export function CodePane() {
       if (!c.path) { if (f[0]) load(f[0]); return }
       if (c.text !== c.saved) return                       // never overwrite unsaved typing
       const n = shellRef.current.node(c.path)
-      if (n && n.t === 'f' && n.data !== c.saved) { cur.current = { path: c.path, text: n.data, saved: n.data }; setText(n.data); setSaved(n.data) }
+      if (n && n.t === 'f' && n.data !== c.saved) { cur.current = { path: c.path, text: n.data, saved: n.data }; setText(n.data); setSaved(n.data); setRev(r => r + 1) }
     }, 1000)
     return () => clearInterval(t)
   }, []) // eslint-disable-line
@@ -122,7 +123,7 @@ export function CodePane() {
         </div>
       </div>
       {path ? (
-        <div className="code-editor"><CodeMirror key={path} value={text} height="100%" theme={theme} extensions={[cpp(), cHighlight, keys]} basicSetup={{ foldGutter: false, autocompletion: true }} onChange={v => { setText(v); setMsg(''); if (useBench.getState().build !== 'none') useBench.setState({ build: 'none' }) }} /></div>
+        <div className="code-editor"><CodeMirror key={`${path}#${rev}`} value={text} height="100%" theme={theme} extensions={[cpp(), cHighlight, keys]} basicSetup={{ foldGutter: false, autocompletion: true }} onChange={v => { setText(v); setMsg(''); if (useBench.getState().build !== 'none') useBench.setState({ build: 'none' }) }} /></div>
       ) : (
         <div className="code-empty"><p>Open a lab template to start writing:</p><div className="row-wrap">{(Object.keys(CODE) as (keyof typeof CODE)[]).map(l => <button key={l} className="chip" onClick={() => starter(l)}>{l}/{CODE[l].file}</button>)}</div><p className="muted">Or create one in the terminal with <code>nano blink.c</code>.</p></div>
       )}

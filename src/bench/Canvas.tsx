@@ -18,7 +18,7 @@ export function Canvas() {
   const [cam, setCam] = useState({ x: -20, y: -10, k: 1 })
   const hasLcd = s.parts.some(p => p.type === 'lcd'), hasKeypad = s.parts.some(p => p.type === 'keypad')
   const fit = () => {
-    const x0 = 0, y0 = hasLcd ? LCD_POS.y - 10 : 20, x1 = hasKeypad ? KEYPAD_POS.x + 290 : BB.x + BB_W + 20, y1 = PI.y + PI.h + 110
+    const x0 = 0, y0 = hasKeypad ? KEYPAD_POS.y - 10 : hasLcd ? LCD_POS.y - 10 : 20, x1 = BB.x + BB_W + 20, y1 = PI.y + PI.h + 110
     const k = Math.min(VIEW.w / (x1 - x0), VIEW.h / (y1 - y0)) / 1.04
     setCam({ k, x: (x0 + x1) / 2 - VIEW.w / k / 2, y: (y0 + y1) / 2 - VIEW.h / k / 2 })
   }
@@ -116,7 +116,7 @@ export function Canvas() {
             pressed={s.pressed.has(p.id)} onPress={d => s.press(p.id, d)} tag={!s.powered ? undefined : p.type === 'led' && diagMap[p.id] === 'ok' ? (s.result.leds[p.id]?.on ? 'ok' : 'idle') : diagMap[p.id]} />
         })}
 
-        {s.wires.map(w => { const flip = w.a.startsWith('t:lcd'); const a = nodeXY(flip ? w.b : w.a), b = nodeXY(flip ? w.a : w.b), below = (flip ? w.a : w.b).startsWith('t:lcd'); return (
+        {s.wires.map(w => { const isMod = (id: string) => id.startsWith('t:'); const flip = isMod(w.a); const a = nodeXY(flip ? w.b : w.a), b = nodeXY(flip ? w.a : w.b), below = isMod(flip ? w.a : w.b); return (
           <g key={w.id} className={`wire${s.selected === w.id ? ' is-selected' : ''}`} onPointerDown={e => { e.stopPropagation(); useBench.setState({ selected: w.id, pending: null }) }}>
             <path d={wirePath(a, b, below)} stroke="#0008" strokeWidth={6} fill="none" transform="translate(0 2)" />
             <path d={wirePath(a, b, below)} stroke={w.color} strokeWidth={4.2} fill="none" strokeLinecap="round" />
