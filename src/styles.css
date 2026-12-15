@@ -718,3 +718,4 @@ text.chip { font-family: var(--sans); font-size: 8.5px; font-weight: 600; fill: 
 .ssn p { margin: 0 0 10px; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
 .ssn .ssn-sub { font-size: 13px; color: var(--faint); margin-bottom: 18px; }
 .ssn .btn { width: 100%; justify-content: center; }
+.zoom-ctl .zoom-val { font-variant-numeric: tabular-nums; }

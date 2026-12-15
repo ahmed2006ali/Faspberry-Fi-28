@@ -27,14 +27,66 @@ export function Canvas() {
     if (hasKeypad) boxes.push([KEYPAD_POS.x - 24, KEYPAD_POS.y - 10, KEYPAD_POS.x + 270, KEYPAD_POS.y + 375])
     const x0 = Math.min(...boxes.map(b => b[0])) - 20, y0 = Math.min(...boxes.map(b => b[1])) - 10, x1 = Math.max(...boxes.map(b => b[2])) + 20, y1 = Math.max(...boxes.map(b => b[3])) + 10
     const k = Math.min(VIEW.w / (x1 - x0), VIEW.h / (y1 - y0)) / 1.04
-    setCam({ k, x: (x0 + x1) / 2 - VIEW.w / k / 2, y: (y0 + y1) / 2 - VIEW.h / k / 2 })
+    animateTo({ k, x: (x0 + x1) / 2 - VIEW.w / k / 2, y: (y0 + y1) / 2 - VIEW.h / k / 2 })
   }
   useEffect(fit, [hasLcd, hasKeypad]) // eslint-disable-line
-  const camRef = useRef(cam); camRef.current = cam
+  // The camera lives in a ref and is written straight to the SVG viewBox while zooming/panning,
+  // so the board isn't re-rendered by React on every animation frame. React state is committed when motion ends.
+  const camRef = useRef(cam)
+  const zoomLabel = useRef<HTMLButtonElement>(null)
+  const vb = (c: { x: number; y: number; k: number }) => `${c.x} ${c.y} ${VIEW.w / c.k} ${VIEW.h / c.k}`
+  const applyCam = (c: { x: number; y: number; k: number }) => {
+    camRef.current = c
+    svg.current?.setAttribute('viewBox', vb(c))
+    if (zoomLabel.current) zoomLabel.current.textContent = `${Math.round(c.k * 100)}%`
+  }
   const pan = useRef<{ sx: number; sy: number; cx: number; cy: number; moved: boolean } | null>(null)
-  const zoomAt = (px: number, py: number, f: number) => setCam(c => { const k = Math.min(4, Math.max(0.5, c.k * f)); return { k, x: px - (px - c.x) * c.k / k, y: py - (py - c.y) * c.k / k } })
+
+  // ---- Smooth camera: zoom/fit set a target; each frame eases the view toward it (critically damped).
+  type Cam = { x: number; y: number; k: number }
+  const target = useRef<Cam | null>(null); const raf = useRef(0); const lastT = useRef(0)
+  const clampK = (k: number) => Math.min(4, Math.max(0.4, k))
+  const nextFrame = () => {
+    let fired = false
+    raf.current = requestAnimationFrame(t => { fired = true; step(t) })
+    setTimeout(() => { if (!fired && target.current) { cancelAnimationFrame(raf.current); step(performance.now()) } }, 50)
+  }
+  const step = (t: number) => {
+    const tg = target.current; if (!tg) { raf.current = 0; return }
+    const dt = Math.min(64, t - (lastT.current || t)); lastT.current = t
+    const a = 1 - Math.exp(-dt / 110)                      // ~110 ms time constant: soft, no overshoot
+    const c = camRef.current
+    // interpolate scale in log space so zoom speed feels even at any level
+    const k = Math.exp(Math.log(c.k) + (Math.log(tg.k) - Math.log(c.k)) * a)
+    const next = { k, x: c.x + (tg.x - c.x) * a, y: c.y + (tg.y - c.y) * a }
+    const done = Math.abs(Math.log(tg.k / k)) < 0.002 && Math.abs(tg.x - next.x) < 0.3 && Math.abs(tg.y - next.y) < 0.3
+    applyCam(done ? tg : next); if (done) setCam(tg)
+    if (done) { target.current = null; raf.current = 0; lastT.current = 0 } else nextFrame()
+  }
+  const animateTo = (t: Cam) => {
+    target.current = { ...t, k: clampK(t.k) }
+    if (document.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { applyCam(target.current); setCam(target.current); target.current = null; return }
+    if (!raf.current) { lastT.current = 0; nextFrame() }
+  }
+  const stopAnim = () => { target.current = null; if (raf.current) cancelAnimationFrame(raf.current); raf.current = 0; lastT.current = 0 }
+  useEffect(() => () => { if (raf.current) cancelAnimationFrame(raf.current) }, [])
+  /** Zoom by factor f keeping the point at viewport fraction (fx, fy) fixed — chains smoothly while animating. */
+  const zoomAtFrac = (fx: number, fy: number, f: number) => {
+    const base = target.current ?? camRef.current
+    const k = clampK(base.k * f)
+    const wx = base.x + fx * VIEW.w / base.k, wy = base.y + fy * VIEW.h / base.k
+    animateTo({ k, x: wx - fx * VIEW.w / k, y: wy - fy * VIEW.h / k })
+  }
+  const zoomAt = (px: number, py: number, f: number) => { const c = camRef.current; zoomAtFrac((px - c.x) / (VIEW.w / c.k), (py - c.y) / (VIEW.h / c.k), f) }
   useEffect(() => {
-    const el = svg.current!; const w = (e: WheelEvent) => { e.preventDefault(); const p = pt(e); zoomAt(p.x, p.y, e.deltaY < 0 ? 1.12 : 1 / 1.12) }
+    const el = svg.current!
+    const w = (e: WheelEvent) => {
+      e.preventDefault()
+      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY
+      // trackpad pinch arrives as ctrl+wheel with small deltas; mouse wheels send ~100 per notch
+      const f = Math.exp(-dy * (e.ctrlKey ? 0.011 : 0.0013))
+      const p = pt(e); zoomAt(p.x, p.y, Math.min(1.6, Math.max(0.6, f)))
+    }
     el.addEventListener('wheel', w, { passive: false }); return () => el.removeEventListener('wheel', w)
   }, []) // eslint-disable-line
 
@@ -63,13 +115,13 @@ export function Canvas() {
     if (pan.current) {
       const u = 1 / svg.current!.getScreenCTM()!.a; const dx = (e.clientX - pan.current.sx) * u, dy = (e.clientY - pan.current.sy) * u
       if (Math.abs(dx) + Math.abs(dy) > 3) pan.current.moved = true
-      if (pan.current.moved) { const nx = pan.current.cx - dx, ny = pan.current.cy - dy; setCam(c => ({ ...c, x: nx, y: ny })) }
+      if (pan.current.moved) { stopAnim(); const nx = pan.current.cx - dx, ny = pan.current.cy - dy; applyCam({ ...camRef.current, x: nx, y: ny }) }
       return
     }
     const p = pt(e); setMouse(p)
     if (drag) { const h = nearestHole(p.x - drag.dx, p.y - drag.dy); if (h) setDrag({ ...drag, col: h.col, row: h.row }) }
   }
-  const onUp = () => { if (modDrag.current) { modDrag.current = null; saveLayout(); bumpLayout(n => n + 1) } if (pan.current) { if (!pan.current.moved) useBench.setState({ selected: null, pending: null }); pan.current = null } if (drag) { const ok = s.movePart(drag.id, drag.col, drag.row); if (!ok) s.toast('info', 'Those holes are taken or off the board — the part went back.'); setDrag(null) } }
+  const onUp = () => { if (pan.current?.moved) setCam(camRef.current); if (modDrag.current) { modDrag.current = null; saveLayout(); bumpLayout(n => n + 1) } if (pan.current) { if (!pan.current.moved) useBench.setState({ selected: null, pending: null }); pan.current = null } if (drag) { const ok = s.movePart(drag.id, drag.col, drag.row); if (!ok) s.toast('info', 'Those holes are taken or off the board — the part went back.'); setDrag(null) } }
   const startDrag = (e: React.PointerEvent, p: Part) => {
     e.stopPropagation(); useBench.setState({ selected: p.id, pending: null })
     const a = holeXY(p.col, p.row); const m = pt(e); setDrag({ id: p.id, dx: m.x - a.x, dy: m.y - a.y, col: p.col, row: p.row })
@@ -92,7 +144,7 @@ export function Canvas() {
         const row = t === 'seg7' ? 'e' : best!.row
         if (!best || best.d > 60 || !s.addPart({ type: t, col: best.col, row, ohms: t === 'resistor' ? 330 : undefined })) s.toast('info', 'Drop it on free breadboard holes — every leg needs its own hole.')
       }}>
-      <svg ref={svg} className={`canvas${pan.current?.moved ? ' is-panning' : ''}`} viewBox={`${cam.x} ${cam.y} ${VIEW.w / cam.k} ${VIEW.h / cam.k}`} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={() => { setMouse(null); pan.current = null }}
+      <svg ref={svg} className={`canvas${pan.current?.moved ? ' is-panning' : ''}`} viewBox={vb(camRef.current)} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={() => { setMouse(null); pan.current = null }}
         onPointerDown={e => { pan.current = { sx: e.clientX, sy: e.clientY, cx: camRef.current.x, cy: camRef.current.y, moved: false } }}>
         <BenchDefs />
         <rect x={-3000} y={-3000} width={8000} height={8000} fill="var(--mat)" />
@@ -141,9 +193,9 @@ export function Canvas() {
       {s.running && <div className="run-badge" role="status"><span className="run-dot" />Running <code>{s.running}</code><button onClick={() => (window as any).__pibInterrupt?.()}>Stop · Ctrl+C</button></div>}
       {!isDefaultLayout() && <button className="layout-reset" onPointerDown={e => e.stopPropagation()} onClick={() => { resetLayout(); bumpLayout(n => n + 1); setTimeout(fit, 0) }}>Reset layout</button>}
       <div className="zoom-ctl" onPointerDown={e => e.stopPropagation()}>
-        <button aria-label="Zoom out" onClick={() => zoomAt(cam.x + VIEW.w / cam.k / 2, cam.y + VIEW.h / cam.k / 2, 1 / 1.25)}>−</button>
-        <button className="zoom-val" aria-label="Fit bench to view" title="Fit to view" onClick={fit}>{Math.round(cam.k * 100)}%</button>
-        <button aria-label="Zoom in" onClick={() => zoomAt(cam.x + VIEW.w / cam.k / 2, cam.y + VIEW.h / cam.k / 2, 1.25)}>+</button>
+        <button aria-label="Zoom out" onClick={() => zoomAtFrac(0.5, 0.5, 1 / 1.25)}>−</button>
+        <button ref={zoomLabel} className="zoom-val" aria-label="Fit bench to view" title="Fit to view" onClick={fit}>{Math.round(camRef.current.k * 100)}%</button>
+        <button aria-label="Zoom in" onClick={() => zoomAtFrac(0.5, 0.5, 1.25)}>+</button>
       </div>
       <div className="canvas-hud" aria-live="polite">{hover ?? (s.pending ? 'Now click where the other end goes · Esc cancels' : 'Click a pin or hole to start a jumper · drag parts · drag empty space to pan · scroll to zoom · Del removes · R flips LED')}</div>
     </div>
