@@ -177,7 +177,7 @@ export class Shell {
     if (badLib || (libs.includes('-lwiringPi') && !this.st.wp)) { w(`/usr/bin/ld: cannot find ${badLib ?? '-lwiringPi'}: No such file or directory\ncollect2: error: ld returned 1 exit status\n`); if (!badLib) w(`${C.y}hint:${C.x} wiringPi is not installed on this Pi. Install it once: git clone https://github.com/WiringPi/WiringPi.git && cd WiringPi && ./build\n`); return false }
     const f = files[0]; const n = this.node(this.resolve(f))
     if (!n || n.t !== 'f') { w(`cc1: fatal error: ${f}: No such file or directory\ncompilation terminated.\n`); return false }
-    const r = compile(n.data, f, { linkWiringPi: libs.includes('-lwiringPi'), wiringPiInstalled: this.st.wp })
+    const r = compile(n.data, f, { linkWiringPi: libs.includes('-lwiringPi'), wiringPiInstalled: this.st.wp, wall: args.includes('-Wall') })
     const lines = n.data.split('\n')
     if (r.diags.length) {
       const fnAt = (line: number) => { let name = ''; lines.slice(0, line).forEach(l => { const m = l.match(/^\s*\w[\w\s\*]*?\b(\w+)\s*\([^;]*$/); if (m && !/^\s*(if|while|for|switch)\b/.test(l)) name = m[1] }); return name }

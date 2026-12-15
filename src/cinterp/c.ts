@@ -72,7 +72,7 @@ function parse(toks: Tok[]) {
     if (pk().t !== 'id') err(`expected identifier before '${pk().v}'`)
     const name = toks[p++]
     if (is('(')) {
-      p++; const params: Node[] = []
+      p++; const params: Node[] = []; const emptyParens = is(')')
       if (isId('void') && pk(1).v === ')') p++
       while (!is(')')) {
         const pt = parseType(); const pn = pk().t === 'id' ? toks[p++].v : `_${params.length}`
@@ -82,7 +82,7 @@ function parse(toks: Tok[]) {
       p++
       if (is(';')) { p++; prog.push({ k: 'proto', name: name.v }); continue } // prototype
       if (!is('{')) err(`expected '{' before '${pk().v}'`)
-      prog.push({ k: 'fn', name: name.v, params, type, body: block(), line: startTok.line })
+      prog.push({ k: 'fn', name: name.v, params, type, body: block(), line: startTok.line, oldStyle: emptyParens })
     } else { p--; prog.push(declRest(type)); expect(';') }
   }
   return prog
@@ -101,7 +101,7 @@ function parse(toks: Tok[]) {
     return { k: 'decl', type, items, line: items[0].line }
   }
   function initList(): Node { expect('{'); const els: Node[] = []; while (!is('}')) { els.push(is('{') ? initList() : assign()); if (is(',')) p++; else break } expect('}'); return { k: 'list', els } }
-  function block(): Node { const t = expect('{'); const body: Node[] = []; while (!is('}')) { if (pk().t === 'eof') err('expected declaration or statement at end of input'); body.push(stmt()) } p++; return { k: 'block', body, line: t.line } }
+  function block(): Node { const t = expect('{'); const body: Node[] = []; while (!is('}')) { if (pk().t === 'eof') err('expected declaration or statement at end of input'); body.push(stmt()) } const end = toks[p++]; return { k: 'block', body, line: t.line, endLine: end.line } }
   function stmt(): Node {
     const t = pk()
     if (is('{')) return block()
@@ -180,6 +180,7 @@ function parse(toks: Tok[]) {
 export const WIRINGPI_FNS = ['wiringPiSetup', 'wiringPiSetupGpio', 'wiringPiSetupPhys', 'pinMode', 'digitalWrite', 'digitalRead', 'pullUpDnControl', 'delay', 'delayMicroseconds', 'millis', 'micros']
 const WP_CONST: Record<string, number> = { HIGH: 1, LOW: 0, INPUT: 0, OUTPUT: 1, PUD_OFF: 0, PUD_DOWN: 1, PUD_UP: 2 }
 const STD_FNS: Record<string, string> = { printf: 'stdio.h', puts: 'stdio.h', putchar: 'stdio.h', fflush: 'stdio.h', scanf: 'stdio.h', getchar: 'stdio.h', exit: 'stdlib.h', abs: 'stdlib.h', rand: 'stdlib.h', srand: 'stdlib.h', sleep: 'unistd.h', usleep: 'unistd.h', strlen: 'string.h', time: 'time.h' }
+const ARITY: Record<string, number> = { wiringPiSetup: 0, wiringPiSetupGpio: 0, wiringPiSetupPhys: 0, pinMode: 2, digitalWrite: 2, digitalRead: 1, pullUpDnControl: 2, delay: 1, delayMicroseconds: 1, millis: 0, micros: 0, putchar: 1, puts: 1, exit: 1, abs: 1, srand: 1, sleep: 1, usleep: 1, strlen: 1, rand: 0 }
 const STD_CONST: Record<string, number> = { NULL: 0, true: 1, false: 0, stdout: 1, EXIT_SUCCESS: 0, EXIT_FAILURE: 1 }
 
 function suggest(name: string, pool: string[]) {
@@ -190,7 +191,7 @@ const baseRet = (t: any) => (t.ptr ? 'ptr' : t.words.filter((w: string) => !['st
 export interface Diag { file: string; line: number; col: number; kind: 'error' | 'warning'; msg: string }
 export interface CompileResult { ok: boolean; diags: Diag[]; linkErrors: string[]; program?: { ast: Node[]; pre: Pre } }
 
-export function compile(src: string, file: string, opts: { linkWiringPi: boolean; wiringPiInstalled: boolean }): CompileResult {
+export function compile(src: string, file: string, opts: { linkWiringPi: boolean; wiringPiInstalled: boolean; wall?: boolean }): CompileResult {
   const diags: Diag[] = []; const linkErrors: string[] = []
   let pre: Pre
   try { pre = preprocess(src) } catch (e: any) { return { ok: false, diags: [{ file, line: 1, col: 1, kind: 'error', msg: e.message }], linkErrors } }
@@ -208,6 +209,7 @@ export function compile(src: string, file: string, opts: { linkWiringPi: boolean
   const fns = new Set(ast.filter(n => n.k === 'fn').map(n => n.name))
   const globals = new Set<string>(); ast.filter(n => n.k === 'decl').forEach(d => d.items.forEach((i: any) => globals.add(i.name)))
   const usedWP = new Set<string>(); const implicit = new Set<string>(); const reported = new Set<string>()
+  const hasLib = (n: string) => n in ARITY && ((WIRINGPI_FNS.includes(n) && hasWP) || (n in STD_FNS && pre.includes.includes(STD_FNS[n])))
   const known = (n: string) => (hasWP && n in WP_CONST) || n in STD_CONST
   const walk = (n: Node, sc: Set<string>[], fname: string) => {
     if (!n || typeof n !== 'object') return
@@ -224,6 +226,12 @@ export function compile(src: string, file: string, opts: { linkWiringPi: boolean
       }
       case 'call': {
         n.args.forEach((a: Node) => walk(a, sc, fname))
+        // gcc: calling with the wrong number of arguments is an error
+        {
+          const def = ast.find(f => f.k === 'fn' && f.name === n.name)
+          const want = def ? def.params.length : (hasLib(n.name) ? ARITY[n.name] : undefined)
+          if (want !== undefined && n.args.length !== want && !(def && def.oldStyle)) diags.push({ file, line: n.line, col: n.col, kind: 'error', msg: `too ${n.args.length > want ? 'many' : 'few'} arguments to function '${n.name}'; expected ${want}, have ${n.args.length}` + (def ? `\nnote: declared here (line ${def.line})` : '') })
+        }
         if (fns.has(n.name)) {
           if (!declared.has(n.name) && !implicit.has(n.name)) {
             implicit.add(n.name); diags.push({ file, line: n.line, col: n.col, kind: 'warning', msg: `implicit declaration of function '${n.name}' [-Wimplicit-function-declaration]` })
@@ -242,6 +250,11 @@ export function compile(src: string, file: string, opts: { linkWiringPi: boolean
   }
   const declared = new Set<string>()
   for (const f of ast) { if (f.k === 'proto') { declared.add(f.name); continue } if (f.k === 'fn') { declared.add(f.name); walk(f.body, [new Set(f.params.map((p: any) => p.name))], f.name) } else walk(f, [new Set()], '') }
+  if (opts.wall) for (const f of ast.filter(n => n.k === 'fn' && n.name !== 'main' && baseRet(n.type) !== 'void')) {
+    const last = f.body.body[f.body.body.length - 1]
+    const endsWithReturn = (s: Node): boolean => !!s && (s.k === 'ret' || (s.k === 'block' && endsWithReturn(s.body[s.body.length - 1])) || (s.k === 'if' && !!s.b && endsWithReturn(s.a) && endsWithReturn(s.b)) || ((s.k === 'while' || s.k === 'for') && (s.k === 'while' ? s.c?.k === 'num' && s.c.v : !s.c)))
+    if (!endsWithReturn(last)) diags.push({ file, line: f.body.endLine ?? f.line, col: 1, kind: 'warning', msg: 'control reaches end of non-void function [-Wreturn-type]' })
+  }
   if (!fns.has('main')) linkErrors.push("undefined reference to `main'")
   if (!opts.linkWiringPi) for (const f of usedWP) linkErrors.push(`undefined reference to \`${f}'`)
   const ok = !diags.some(d => d.kind === 'error') && linkErrors.length === 0
