@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
-import { Power, Trash2, RotateCcw, FlipHorizontal2, CircleCheck, Circle, Lightbulb, FileCode2, Cable, TriangleAlert, Wrench, Eye, ChevronDown, PanelRightClose, PanelRightOpen } from 'lucide-react'
+import { Power, Trash2, RotateCcw, FlipHorizontal2, CircleCheck, Circle, Lightbulb, FileCode2, Cable, TriangleAlert, Wrench, Eye, ChevronDown, PanelRightClose, PanelRightOpen, Maximize, Minimize } from 'lucide-react'
 import { Canvas } from '../bench/Canvas'
 import { PiTerminal, shellRef } from '../term/Terminal'
 import { CodePane } from '../term/CodePane'
 import { BenchCheck } from '../bench/BenchCheck'
+import { enterFullscreen, exitFullscreen, isFullscreen } from '../ui/fullscreen'
 import { useBench, WIRE_COLORS } from '../sim/store'
 import { PART_META, PartType, Part, legsValid, legNodes } from '../sim/parts'
 import { ROWS, BB } from '../sim/layout'
@@ -12,6 +13,12 @@ import { PRESETS, CODE } from '../content/presets'
 import { SCENARIOS, Scenario } from '../content/scenarios'
 import { SOLUTIONS } from '../content/solutions'
 import { HEADER } from '../sim/pins'
+
+function FullscreenButton() {
+  const [fs, setFs] = useState(isFullscreen())
+  useEffect(() => { const h = () => setFs(isFullscreen()); document.addEventListener('fullscreenchange', h); return () => document.removeEventListener('fullscreenchange', h) }, [])
+  return <button className="icon-tool" onClick={() => (fs ? exitFullscreen() : enterFullscreen())} aria-pressed={fs} title={fs ? 'Exit full screen' : 'Full screen'} aria-label={fs ? 'Exit full screen' : 'Full screen'}>{fs ? <Minimize size={16} /> : <Maximize size={16} />}</button>
+}
 
 const COLOR_NAMES: Record<string, string> = { '#d9412b': 'Red', '#1f1f1f': 'Black', '#e8a33a': 'Orange', '#2f7de1': 'Blue', '#3fa34d': 'Green', '#f2f2ee': 'White', '#9056c9': 'Purple', '#e2c42f': 'Yellow' }
 
@@ -85,6 +92,7 @@ export default function Bench() {
             {close => WIRE_COLORS.map(c => <button key={c} role="menuitemradio" aria-checked={s.wireColor === c} className={s.wireColor === c ? 'is-on' : ''} onClick={() => { useBench.setState({ wireColor: c }); close() }}><span className="swatch-dot" style={{ background: c }} />{COLOR_NAMES[c]}</button>)}
           </Dropdown>
           <button className="icon-tool" onClick={() => { if (confirm('Remove every part and wire from the bench?')) s.clear() }} title="Clear bench" aria-label="Clear bench"><Trash2 size={16} /></button>
+          <FullscreenButton />
           <button className="icon-tool" onClick={togglePanel} aria-pressed={panelOpen} aria-controls="bench-panel" title={panelOpen ? 'Hide sidebar' : 'Show sidebar'} aria-label={panelOpen ? 'Hide sidebar' : 'Show sidebar'}>
             {panelOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
           </button>

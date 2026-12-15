@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { enterFullscreen, exitFullscreen, isFullscreen } from './ui/fullscreen'
 import { Sun, Moon, ChevronDown } from 'lucide-react'
 import { Routes, Route, NavLink, Link, useLocation } from 'react-router-dom'
 import Home from './pages/Home'
@@ -8,6 +9,22 @@ import { LESSONS } from './content/lessons'
 
 export default function App() {
   const loc = useLocation()
+  // Opening the simulator goes fullscreen: on the click that leads there, or on the first click once there
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      const a = (e.target as HTMLElement)?.closest('a') as HTMLAnchorElement | null
+      if (a && new URL(a.href, location.href).pathname.startsWith('/bench')) enterFullscreen()
+    }
+    document.addEventListener('click', onClick, true)
+    return () => document.removeEventListener('click', onClick, true)
+  }, [])
+  useEffect(() => {
+    if (!loc.pathname.startsWith('/bench')) { exitFullscreen(); return }
+    if (isFullscreen()) return
+    const first = () => enterFullscreen()
+    document.addEventListener('pointerdown', first, { once: true, capture: true })
+    return () => document.removeEventListener('pointerdown', first, { capture: true })
+  }, [loc.pathname])
   const labsRef = useRef<HTMLDetailsElement>(null)
   // Close the Labs menu on outside click, Escape, focus leaving it, or navigation
   useEffect(() => {
