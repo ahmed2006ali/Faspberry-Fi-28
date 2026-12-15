@@ -6,6 +6,7 @@ import { LcdState, lcdInit, lcdTick } from './lcd'
 export const WIRE_COLORS = ['#d9412b', '#1f1f1f', '#e8a33a', '#2f7de1', '#3fa34d', '#f2f2ee', '#9056c9', '#e2c42f']
 let uid = 0; const nid = (p: string) => `${p}${Date.now().toString(36)}${(uid++).toString(36)}`
 
+type Snap = { parts: Part[]; wires: Wire[] }
 interface Toast { id: number; kind: 'danger' | 'warn' | 'info'; msg: string }
 interface BenchState {
   parts: Part[]; wires: Wire[]; powered: boolean; booting: boolean
@@ -26,6 +27,10 @@ interface BenchState {
   press(key: string, down: boolean): void
   load(parts: Part[], wires: Omit<Wire, 'id'>[]): void
   clear(): void
+  past: Snap[]; future: Snap[]
+  snap(): void
+  undo(): void
+  redo(): void
   toast(kind: Toast['kind'], msg: string): void
   usedNodes(): Set<string>
 }
@@ -39,6 +44,19 @@ export const useBench = create<BenchState>((set, get) => ({
   ledToggles: {}, segFrames: [], toasts: [], running: null, activeLab: null, build: 'none', highSince: {}, stuckRows: [], runStartedAt: 0,
   result: evaluate(saved?.parts ?? [], saved?.wires ?? [], {}, false, new Set()),
 
+  past: [], future: [],
+  // Undo history for the bench: call snap() right before any change to parts or wires
+  snap() { const s = get(); set({ past: [...s.past.slice(-99), { parts: s.parts, wires: s.wires }], future: [] }) },
+  undo() {
+    const s = get(); const prev = s.past[s.past.length - 1]; if (!prev) return
+    set({ parts: prev.parts, wires: prev.wires, past: s.past.slice(0, -1), future: [...s.future, { parts: s.parts, wires: s.wires }], pending: null, selected: null })
+    persist(get()); get().recompute()
+  },
+  redo() {
+    const s = get(); const next = s.future[s.future.length - 1]; if (!next) return
+    set({ parts: next.parts, wires: next.wires, future: s.future.slice(0, -1), past: [...s.past, { parts: s.parts, wires: s.wires }], pending: null, selected: null })
+    persist(get()); get().recompute()
+  },
   recompute() {
     const s = get()
     const r = evaluate(s.parts, s.wires, s.gpio, s.powered, s.pressed)
@@ -66,7 +84,7 @@ export const useBench = create<BenchState>((set, get) => ({
       if (!legsValid(part) || legNodes(part).some(l => used.has(l.node))) return null
     }
     if (s.powered) get().toast('warn', 'Power OFF before adding parts — unplug the Pi first.')
-    set({ parts: [...s.parts, part], selected: part.id }); persist(get()); get().recompute(); return part.id
+    get().snap(); set({ parts: [...s.parts, part], selected: part.id }); persist(get()); get().recompute(); return part.id
   },
   movePart(id, col, row) {
     const s = get(); const p = s.parts.find(x => x.id === id); if (!p) return false
@@ -74,10 +92,11 @@ export const useBench = create<BenchState>((set, get) => ({
     const used = new Set<string>(); s.wires.forEach(w => { used.add(w.a); used.add(w.b) }); s.parts.filter(x => x.id !== id).forEach(x => legNodes(x).forEach(l => used.add(l.node)))
     if (!legsValid(np) || legNodes(np).some(l => used.has(l.node))) return false
     if (s.powered) get().toast('warn', 'You are re-plugging while the Pi is powered.')
-    set({ parts: s.parts.map(x => (x.id === id ? np : x)) }); persist(get()); get().recompute(); return true
+    get().snap(); set({ parts: s.parts.map(x => (x.id === id ? np : x)) }); persist(get()); get().recompute(); return true
   },
-  updatePart(id, patch) { set({ parts: get().parts.map(x => (x.id === id ? { ...x, ...patch } : x)) }); persist(get()); get().recompute() },
+  updatePart(id, patch) { get().snap(); set({ parts: get().parts.map(x => (x.id === id ? { ...x, ...patch } : x)) }); persist(get()); get().recompute() },
   remove(id) {
+    get().snap()
     const s = get()
     const p = s.parts.find(x => x.id === id)
     let wires = s.wires.filter(w => w.id !== id)
@@ -96,6 +115,7 @@ export const useBench = create<BenchState>((set, get) => ({
     if (used.has(node) && !node.startsWith('h:')) { get().toast('info', 'That pin already has a jumper on it.'); return }
     if (node.startsWith('h:') && used.has(node)) { get().toast('info', 'That hole is occupied. Use another hole in the same column.'); return }
     if (s.powered) get().toast('warn', 'Wiring while powered is how pins die. Unplug the Pi first.')
+    get().snap()
     const w: Wire = { id: nid('w'), a: s.pending, b: node, color: s.wireColor }
     set({ wires: [...s.wires, w], pending: null }); persist(get()); get().recompute()
   },
@@ -113,10 +133,11 @@ export const useBench = create<BenchState>((set, get) => ({
   resetGpio() { set({ gpio: {}, highSince: {}, stuckRows: [] }); get().recompute() },
   press(key, down) { const p = new Set(get().pressed); down ? p.add(key) : p.delete(key); set({ pressed: p }); get().recompute() },
   load(parts, wires) {
+    get().snap()
     set({ build: 'none', parts, wires: wires.map(w => ({ ...w, id: nid('w') })), pending: null, selected: null, ledToggles: {}, segFrames: [], lcd: lcdInit() })
     persist(get()); get().recompute()
   },
-  clear() { set({ parts: [], wires: [], pending: null, selected: null }); persist(get()); get().recompute() },
+  clear() { get().snap(); set({ parts: [], wires: [], pending: null, selected: null }); persist(get()); get().recompute() },
   toast(kind, msg) {
     const id = Date.now() + Math.random()
     set({ toasts: [...get().toasts.filter(t => t.msg !== msg).slice(-3), { id, kind, msg }] })

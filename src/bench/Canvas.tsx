@@ -38,6 +38,9 @@ export function Canvas() {
     const k = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.closest('.xterm, .cm-editor, input, textarea')) return
       const st = useBench.getState()
+      const mod = e.ctrlKey || e.metaKey
+      if (mod && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); st.undo(); return }
+      if (mod && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) { e.preventDefault(); st.redo(); return }
       if (e.key === 'Escape') useBench.setState({ pending: null, selected: null })
       if ((e.key === 'Delete' || e.key === 'Backspace') && st.selected) st.remove(st.selected)
       if ((e.key === 'r' || e.key === 'R') && st.selected) { const p = st.parts.find(x => x.id === st.selected); if (p?.type === 'led') st.updatePart(p.id, { flipped: !p.flipped }) }
