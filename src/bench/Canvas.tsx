@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import '@wokwi/elements'
 import { useBench } from '../sim/store'
 import { HEADER } from '../sim/pins'
-import { Mod, modulePos, setModulePos, saveLayout, applySavedLayout, resetLayout, isDefaultLayout, PI, MM, HDR, PITCH, BB, BB_W, BB_H, ROWS, Row, VIEW, headerXY, holeXY, holeId, nodeXY, nearestHole, LCD_POS, KEYPAD_POS, lcdPinXY, keypadPinXY, isRail } from '../sim/layout'
+import { Mod, modulePos, setModulePos, saveLayout, applySavedLayout, resetLayout, isDefaultLayout, isPiRotated, piTransform, PI, MM, HDR, PITCH, BB, BB_W, BB_H, ROWS, Row, VIEW, headerXY, holeXY, holeId, nodeXY, nearestHole, LCD_POS, KEYPAD_POS, lcdPinXY, keypadPinXY, isRail } from '../sim/layout'
 import { Part, legs, LCD_PINS, KEYPAD_PINS } from '../sim/parts'
 import { lcdLines } from '../sim/lcd'
 import { diagnose } from '../sim/diagnose'
@@ -22,7 +22,8 @@ export function Canvas() {
   const [cam, setCam] = useState({ x: -20, y: -10, k: 1 })
   const hasLcd = s.parts.some(p => p.type === 'lcd'), hasKeypad = s.parts.some(p => p.type === 'keypad')
   const fit = () => {
-    const boxes = [[PI.x, PI.y, PI.x + PI.w, PI.y + PI.h + 100], [BB.x, BB.y, BB.x + BB_W, BB.y + BB_H]]
+    const piW = isPiRotated() ? PI.h : PI.w, piH = isPiRotated() ? PI.w : PI.h
+    const boxes = [[PI.x, PI.y, PI.x + piW, PI.y + piH + (isPiRotated() ? 0 : 100)], [BB.x, BB.y, BB.x + BB_W, BB.y + BB_H]]
     if (hasLcd) boxes.push([LCD_POS.x - 24, LCD_POS.y - 10, LCD_POS.x + 340, LCD_POS.y + 190])
     if (hasKeypad) boxes.push([KEYPAD_POS.x - 24, KEYPAD_POS.y - 10, KEYPAD_POS.x + 270, KEYPAD_POS.y + 375])
     const x0 = Math.min(...boxes.map(b => b[0])) - 20, y0 = Math.min(...boxes.map(b => b[1])) - 10, x1 = Math.max(...boxes.map(b => b[2])) + 20, y1 = Math.max(...boxes.map(b => b[3])) + 10
@@ -235,7 +236,7 @@ export function PiBoard({ powered, booting, onPower, running, onDragStart }: { p
   const on = powered || booting
   const R = (mx: number, my: number, mw: number, mh: number, fill: string, rx = 0.3, extra: { key?: string | number } & Record<string, unknown> = {}) => { const { key, ...rest } = extra; return <rect key={key} x={X(mx)} y={Y(my)} width={L(mw)} height={L(mh)} rx={L(rx)} fill={fill} {...rest} /> }
   return (
-    <g className={onDragStart ? "movable" : undefined} onPointerDown={onDragStart}>
+    <g className={onDragStart ? "movable" : undefined} onPointerDown={onDragStart} transform={piTransform()}>
       <rect x={x + 4} y={y + 9} width={w} height={h} rx={L(3)} fill="#000" opacity=".35" filter="url(#bloom)" />
       {/* SD card peeking out of the underside slot */}
       {R(-2.6, 22, 4, 11.5, '#1f3f86', 0.8)}{R(-2.6, 22, 1.2, 11.5, '#16306a', 0.4)}

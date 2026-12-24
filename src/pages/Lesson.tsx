@@ -1,6 +1,6 @@
 import { useParams, Link, Navigate } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, Wrench, Package, Eye, ChevronLeft, ChevronRight, Presentation as PresentationIcon, X } from 'lucide-react'
+import { ArrowRight, Wrench, Package, Eye, ChevronLeft, ChevronRight, Presentation as PresentationIcon, Play, ExternalLink, X } from 'lucide-react'
 import { LESSONS } from '../content/lessons'
 import { SCENARIOS } from '../content/scenarios'
 
@@ -58,6 +58,7 @@ export default function Lesson() {
       <nav className="toc" aria-label="On this page">
         <span className="toc-head">{l.num}</span>
         {l.sections.map(s => <a key={s.id} href={`#${s.id}`} className={active === s.id ? 'on' : ''}>{s.title}</a>)}
+        <a className="toc-video" href={l.videoUrl} target="_blank" rel="noopener noreferrer" aria-label={`Watch ${l.num} explanation on YouTube`}><Play size={16} /> <span>Watch on YouTube</span><ExternalLink size={13} /></a>
       </nav>
       <article className="prose">
         <div className="lesson-intro">

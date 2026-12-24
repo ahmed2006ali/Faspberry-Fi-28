@@ -599,6 +599,15 @@ html, body { background-color: var(--bg); }
 .lesson-intro { display: flex; align-items: flex-start; justify-content: space-between; gap: 22px; }
 .lesson-intro > div { min-width: 0; }
 .lesson-intro .lede { margin-bottom: 0; }
+.toc .toc-video {
+  display: flex; align-items: center; gap: 8px; margin-top: 16px; padding: 10px 11px;
+  border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); color: var(--text);
+  font-size: 12px; font-weight: 500; line-height: 1.35; text-decoration: none;
+  transition: background .16s, border-color .16s;
+}
+.toc .toc-video:hover { background: var(--raised); border-color: var(--gold); }
+.toc-video svg:first-child { flex: none; color: #e45a4f; }
+.toc-video svg:last-child { flex: none; margin-left: auto; color: var(--muted); }
 .present-launch {
   display: inline-flex; flex: none; align-items: center; gap: 8px; margin-top: 2px;
   padding: 9px 13px; border: 1px solid var(--line-2); border-radius: 8px;

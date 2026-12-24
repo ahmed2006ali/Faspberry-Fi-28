@@ -3,11 +3,18 @@ export const PITCH = 16
 export const VIEW = { w: 1500, h: 820 }
 export const MM = PITCH / 2.54 // px per millimetre — the whole Pi is drawn to scale
 export const PI = { x: 24, y: 40, w: 85 * (16 / 2.54), h: 56 * (16 / 2.54) }
+let piRotation: 0 | 90 = 0
+export const isPiRotated = () => piRotation === 90
+export function rotatePi() { piRotation = piRotation === 0 ? 90 : 0; saveLayout() }
+export const piTransform = () => piRotation === 90 ? `translate(${PI.x + PI.h} ${PI.y}) rotate(90) translate(${-PI.x} ${-PI.y})` : undefined
+const orientPiPoint = (x: number, y: number) => piRotation === 90
+  ? { x: PI.x + PI.h - (y - PI.y), y: PI.y + (x - PI.x) }
+  : { x, y }
 // Pin 1 sits 8 mm in from the left edge; the two rows are 2.23 mm and 4.77 mm from the top edge
 export const HDR = { x: PI.x + 8 * (16 / 2.54), yEven: PI.y + 2.23 * (16 / 2.54), yOdd: PI.y + 4.77 * (16 / 2.54) }
 export const headerXY = (phys: number) => {
   const i = Math.floor((phys - 1) / 2)
-  return { x: HDR.x + i * PITCH, y: phys % 2 ? HDR.yOdd : HDR.yEven }
+  return orientPiPoint(HDR.x + i * PITCH, phys % 2 ? HDR.yOdd : HDR.yEven)
 }
 
 export const BB = { x: 640, y: 40, cols: 30 }
@@ -56,17 +63,20 @@ export function setModulePos(m: Mod, x: number, y: number) {
   if (m === 'pi') { HDR.x = PI.x + 8 * MM; HDR.yEven = PI.y + 2.23 * MM; HDR.yOdd = PI.y + 4.77 * MM }
 }
 export function saveLayout() {
-  try { localStorage.setItem('pibench.layout', JSON.stringify(Object.fromEntries((Object.keys(DEFAULT_POS) as Mod[]).map(m => [m, modulePos(m)])))) } catch { /* */ }
+  try { localStorage.setItem('pibench.layout', JSON.stringify({ ...Object.fromEntries((Object.keys(DEFAULT_POS) as Mod[]).map(m => [m, modulePos(m)])), piRotation })) } catch { /* */ }
 }
-export function resetLayout() { for (const m of Object.keys(DEFAULT_POS) as Mod[]) setModulePos(m, DEFAULT_POS[m].x, DEFAULT_POS[m].y); saveLayout() }
-export const isDefaultLayout = () => (Object.keys(DEFAULT_POS) as Mod[]).every(m => { const p = modulePos(m); return p.x === DEFAULT_POS[m].x && p.y === DEFAULT_POS[m].y })
+export function resetLayout() { for (const m of Object.keys(DEFAULT_POS) as Mod[]) setModulePos(m, DEFAULT_POS[m].x, DEFAULT_POS[m].y); piRotation = 0; saveLayout() }
+export const isDefaultLayout = () => piRotation === 0 && (Object.keys(DEFAULT_POS) as Mod[]).every(m => { const p = modulePos(m); return p.x === DEFAULT_POS[m].x && p.y === DEFAULT_POS[m].y })
 /** The simulator uses your saved layout; the homepage preview always uses the default one. */
 export function applySavedLayout() {
   for (const m of Object.keys(DEFAULT_POS) as Mod[]) setModulePos(m, DEFAULT_POS[m].x, DEFAULT_POS[m].y)
   try {
     const saved = JSON.parse(localStorage.getItem('pibench.layout') || 'null')
-    if (saved) for (const m of Object.keys(DEFAULT_POS) as Mod[]) if (saved[m] && Number.isFinite(saved[m].x) && Number.isFinite(saved[m].y)) setModulePos(m, saved[m].x, saved[m].y)
+    if (saved) {
+      if (saved.piRotation === 90) piRotation = 90
+      for (const m of Object.keys(DEFAULT_POS) as Mod[]) if (saved[m] && Number.isFinite(saved[m].x) && Number.isFinite(saved[m].y)) setModulePos(m, saved[m].x, saved[m].y)
+    }
   } catch { /* */ }
 }
-export function applyDefaultLayout() { for (const m of Object.keys(DEFAULT_POS) as Mod[]) setModulePos(m, DEFAULT_POS[m].x, DEFAULT_POS[m].y) }
+export function applyDefaultLayout() { for (const m of Object.keys(DEFAULT_POS) as Mod[]) setModulePos(m, DEFAULT_POS[m].x, DEFAULT_POS[m].y); piRotation = 0 }
 applySavedLayout()

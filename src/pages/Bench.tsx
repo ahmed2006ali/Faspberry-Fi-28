@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
-import { Power, Trash2, RotateCcw, FlipHorizontal2, CircleCheck, Circle, Lightbulb, FileCode2, Cable, TriangleAlert, Wrench, Eye, ChevronDown, PanelRightClose, PanelRightOpen, Maximize, Minimize } from 'lucide-react'
+import { Power, Trash2, RotateCcw, RotateCw, FlipHorizontal2, CircleCheck, Circle, Lightbulb, FileCode2, Cable, TriangleAlert, Wrench, Eye, ChevronDown, PanelRightClose, PanelRightOpen, Maximize, Minimize } from 'lucide-react'
 import { Canvas } from '../bench/Canvas'
 import { PiTerminal, shellRef } from '../term/Terminal'
 import { CodePane } from '../term/CodePane'
@@ -8,7 +8,7 @@ import { BenchCheck } from '../bench/BenchCheck'
 import { enterFullscreen, exitFullscreen, isFullscreen } from '../ui/fullscreen'
 import { useBench, WIRE_COLORS } from '../sim/store'
 import { PART_META, PartType, Part, legsValid, legNodes } from '../sim/parts'
-import { ROWS, BB } from '../sim/layout'
+import { ROWS, BB, isPiRotated, rotatePi } from '../sim/layout'
 import { PRESETS, CODE } from '../content/presets'
 import { SCENARIOS, Scenario } from '../content/scenarios'
 import { SOLUTIONS } from '../content/solutions'
@@ -91,6 +91,7 @@ export default function Bench() {
           <Dropdown label="Jumper" value={<><span className="swatch-dot" style={{ background: s.wireColor }} />{COLOR_NAMES[s.wireColor] ?? 'Colour'}</>}>
             {close => WIRE_COLORS.map(c => <button key={c} role="menuitemradio" aria-checked={s.wireColor === c} className={s.wireColor === c ? 'is-on' : ''} onClick={() => { useBench.setState({ wireColor: c }); close() }}><span className="swatch-dot" style={{ background: c }} />{COLOR_NAMES[c]}</button>)}
           </Dropdown>
+          <button className="icon-tool" onClick={() => { rotatePi(); force(x => x + 1) }} aria-pressed={isPiRotated()} title={isPiRotated() ? 'Rotate Raspberry Pi back' : 'Rotate Raspberry Pi 90°'} aria-label={isPiRotated() ? 'Rotate Raspberry Pi back' : 'Rotate Raspberry Pi 90°'}><RotateCw size={16} /></button>
           <button className="icon-tool" onClick={() => { if (confirm('Remove every part and wire from the bench?')) s.clear() }} title="Clear bench" aria-label="Clear bench"><Trash2 size={16} /></button>
           <FullscreenButton />
           <button className="icon-tool" onClick={togglePanel} aria-pressed={panelOpen} aria-controls="bench-panel" title={panelOpen ? 'Hide sidebar' : 'Show sidebar'} aria-label={panelOpen ? 'Hide sidebar' : 'Show sidebar'}>

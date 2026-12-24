@@ -19,11 +19,11 @@ function Solution({ lab }: { lab: keyof typeof CODE }) {
   return <div className="solution">{open ? <Code title={CODE[lab].file}>{CODE[lab].solution}</Code> : <button className="reveal" onClick={() => setOpen(true)}>Show the reference solution — try it yourself first</button>}</div>
 }
 
-export interface Lesson { id: string; num: string; title: string; summary: string; sections: { id: string; title: string; body: ReactNode }[]; world: { title: string; text: string }[]; parts: string[]; tasks: string[] }
+export interface Lesson { id: string; num: string; title: string; summary: string; videoUrl: string; sections: { id: string; title: string; body: ReactNode }[]; world: { title: string; text: string }[]; parts: string[]; tasks: string[] }
 
 export const LESSONS: Lesson[] = [
   {
-    id: 'lab6', num: 'Lab 6', title: 'Your first C program on the Pi', summary: 'SSH into the Pi, read the GPIO header, install wiringPi, and blink an LED on GPIO19 from C.',
+    id: 'lab6', num: 'Lab 6', title: 'Your first C program on the Pi', summary: 'SSH into the Pi, read the GPIO header, install wiringPi, and blink an LED on GPIO19 from C.', videoUrl: 'https://youtu.be/Lrf8xVT8wFg',
     parts: ['Raspberry Pi 3 + 5 V supply', 'LED (5 mm)', 'Resistor 220–330 Ω', 'Breadboard', '2 jumper wires'],
     tasks: ['blink-zero', 'dead-led', 'always-on', 'move-26', 'wpi-numbers', 'gcc-errors'],
     world: [
@@ -117,7 +117,7 @@ $ gpio -g write 19 0`}</Code>
     ],
   },
   {
-    id: 'lab7', num: 'Lab 7', title: 'Seven-segment display', summary: 'Drive a common-cathode 7-segment display from eight GPIOs and count 0 → 9 with bit masks.',
+    id: 'lab7', num: 'Lab 7', title: 'Seven-segment display', summary: 'Drive a common-cathode 7-segment display from eight GPIOs and count 0 → 9 with bit masks.', videoUrl: 'https://youtu.be/wBPplDAFZlI',
     parts: ['7-segment, common cathode', '9 jumper wires', '(optional) 8 × 330 Ω'],
     tasks: ['seg-count', 'seg-down', 'seg-swap'],
     world: [
@@ -153,7 +153,7 @@ $ gpio -g write 19 0`}</Code>
     ],
   },
   {
-    id: 'lab8', num: 'Lab 8', title: '4×4 keypad scanning', summary: 'Read 16 keys with only 8 pins by driving rows and reading columns.',
+    id: 'lab8', num: 'Lab 8', title: '4×4 keypad scanning', summary: 'Read 16 keys with only 8 pins by driving rows and reading columns.', videoUrl: 'https://youtu.be/Ekve1bmT9CM',
     parts: ['4×4 membrane keypad', '8 jumper wires (female–male)'],
     tasks: ['keypad-scan', 'keypad-col'],
     world: [
@@ -191,7 +191,7 @@ return 'N';`}</Code>
     ],
   },
   {
-    id: 'lab9', num: 'Lab 9', title: '16×2 LCD in 8-bit mode', summary: 'Send commands and characters to an HD44780 LCD over RS, E and eight data lines.',
+    id: 'lab9', num: 'Lab 9', title: '16×2 LCD in 8-bit mode', summary: 'Send commands and characters to an HD44780 LCD over RS, E and eight data lines.', videoUrl: 'https://youtu.be/d_p4DcECEa4',
     parts: ['16×2 LCD (HD44780)', '16 jumper wires', '(optional) 10 kΩ pot for contrast'],
     tasks: ['lcd-hello', 'lcd-row2', 'lcd-blank'],
     world: [
