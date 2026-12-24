@@ -1,7 +1,8 @@
-import { holeId, ROWS, Row, BB } from './layout'
+import { holeId, holeXY, ROWS, Row, BB } from './layout'
 
 export type PartType = 'led' | 'resistor' | 'button' | 'seg7' | 'lcd' | 'keypad'
-export interface Part { id: string; type: PartType; col: number; row: Row; flipped?: boolean; color?: string; ohms?: number }
+export type PartPin = { col: number; row: Row }
+export interface Part { id: string; type: PartType; col: number; row: Row; pins?: PartPin[]; flipped?: boolean; color?: string; ohms?: number }
 
 export const PART_META: Record<PartType, { label: string; note: string; onBoard: boolean }> = {
   led: { label: 'LED 5 mm', note: 'Long leg = anode (+)', onBoard: true },
@@ -16,8 +17,14 @@ export const PART_META: Record<PartType, { label: string; note: string; onBoard:
 export function legs(p: Part): { name: string; col: number; row: Row }[] {
   const r = p.row
   switch (p.type) {
-    case 'led': { const l = [{ name: 'A', col: p.col, row: r }, { name: 'K', col: p.col + 1, row: r }]; return p.flipped ? [{ ...l[0], col: p.col + 1 }, { ...l[1], col: p.col }] : l }
-    case 'resistor': return [{ name: '1', col: p.col, row: r }, { name: '2', col: p.col + 4, row: r }]
+    case 'led': {
+      const pins = p.pins?.length === 2 ? p.pins : [{ col: p.col, row: r }, { col: p.col + 1, row: r }]
+      return p.flipped ? [{ name: 'A', ...pins[1] }, { name: 'K', ...pins[0] }] : [{ name: 'A', ...pins[0] }, { name: 'K', ...pins[1] }]
+    }
+    case 'resistor': {
+      const pins = p.pins?.length === 2 ? p.pins : [{ col: p.col, row: r }, { col: p.col + 4, row: r }]
+      return [{ name: '1', ...pins[0] }, { name: '2', ...pins[1] }]
+    }
     case 'button': return [{ name: '1', col: p.col, row: r }, { name: '2', col: p.col + 2, row: r }]
     case 'seg7': {
       const top = ['g', 'f', 'com', 'a', 'b'], bot = ['e', 'd', 'com2', 'c', 'dp']
@@ -28,7 +35,42 @@ export function legs(p: Part): { name: string; col: number; row: Row }[] {
 }
 export const legNodes = (p: Part) => legs(p).map(l => ({ name: l.name, node: holeId(l.col, l.row) }))
 export function legsValid(p: Part) {
-  return legs(p).every(l => l.col >= 1 && l.col <= BB.cols && ROWS.includes(l.row)) && (p.type !== 'seg7' || p.row === 'e')
+  const all = legs(p)
+  const valid = all.every(l => l.col >= 1 && l.col <= BB.cols && ROWS.includes(l.row)) && new Set(all.map(l => holeId(l.col, l.row))).size === all.length
+  if (!valid || (p.type === 'seg7' && p.row !== 'e')) return false
+  if ((p.type === 'led' || p.type === 'resistor') && p.pins?.length === 2) {
+    const [a, b] = p.pins.map(pin => holeXY(pin.col, pin.row))
+    const distance = Math.hypot(b.x - a.x, b.y - a.y)
+    return distance >= (p.type === 'resistor' ? 44 : 15)
+  }
+  return true
+}
+
+export function partPins(p: Part): PartPin[] {
+  if (p.pins?.length === 2) return p.pins
+  if (p.type === 'led') return [{ col: p.col, row: p.row }, { col: p.col + 1, row: p.row }]
+  if (p.type === 'resistor') return [{ col: p.col, row: p.row }, { col: p.col + 4, row: p.row }]
+  return []
+}
+
+export function movePartTo(p: Part, col: number, row: Row): Part {
+  if ((p.type !== 'led' && p.type !== 'resistor') || !p.pins?.length) return { ...p, col, row }
+  const dy = holeXY(1, row).y - holeXY(1, p.row).y
+  const pins = p.pins.map(pin => {
+    const y = holeXY(1, pin.row).y + dy
+    const nextRow = ROWS.reduce((best, r) => Math.abs(holeXY(1, r).y - y) < Math.abs(holeXY(1, best).y - y) ? r : best, ROWS[0])
+    return { col: pin.col + col - p.col, row: nextRow }
+  })
+  return { ...p, col, row, pins }
+}
+
+export function moveTerminalPin(p: Part, name: string, col: number, row: Row): Part {
+  if (p.type !== 'led' && p.type !== 'resistor') return p
+  const pins = partPins(p).map(pin => ({ ...pin }))
+  const i = p.type === 'led' ? (p.flipped ? (name === 'A' ? 1 : 0) : (name === 'A' ? 0 : 1)) : (name === '1' ? 0 : 1)
+  if (!pins[i]) return p
+  pins[i] = { col, row }
+  return { ...p, col: pins[0].col, row: pins[0].row, pins }
 }
 export const LCD_PINS = ['VSS', 'VDD', 'VO', 'RS', 'RW', 'E', 'D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'A', 'K']
 export const KEYPAD_PINS = ['R1', 'R2', 'R3', 'R4', 'C1', 'C2', 'C3', 'C4']

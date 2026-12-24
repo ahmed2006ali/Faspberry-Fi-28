@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { Part, legNodes, legsValid } from './parts'
+import { Part, legNodes, legsValid, movePartTo, moveTerminalPin } from './parts'
 import { Wire, Gpio, evaluate, EvalResult } from './circuit'
 import { LcdState, lcdInit, lcdTick } from './lcd'
 
@@ -18,6 +18,7 @@ interface BenchState {
   recompute(): void
   addPart(p: Omit<Part, 'id'>): string | null
   movePart(id: string, col: number, row: Part['row']): boolean
+  moveTerminal(id: string, name: string, col: number, row: Part['row']): boolean
   updatePart(id: string, patch: Partial<Part>): void
   remove(id: string): void
   clickNode(node: string): void
@@ -88,9 +89,22 @@ export const useBench = create<BenchState>((set, get) => ({
   },
   movePart(id, col, row) {
     const s = get(); const p = s.parts.find(x => x.id === id); if (!p) return false
-    const np = { ...p, col, row }
+    const np = movePartTo(p, col, row)
     const used = new Set<string>(); s.wires.forEach(w => { used.add(w.a); used.add(w.b) }); s.parts.filter(x => x.id !== id).forEach(x => legNodes(x).forEach(l => used.add(l.node)))
     if (!legsValid(np) || legNodes(np).some(l => used.has(l.node))) return false
+    if (s.powered) get().toast('warn', 'You are re-plugging while the Pi is powered.')
+    get().snap(); set({ parts: s.parts.map(x => (x.id === id ? np : x)) }); persist(get()); get().recompute(); return true
+  },
+  moveTerminal(id, name, col, row) {
+    const s = get(); const p = s.parts.find(x => x.id === id); if (!p) return false
+    const old = legNodes(p).find(l => l.name === name)?.node
+    const target = `h:${col}:${row}`
+    if (old === target) return true
+    const np = moveTerminalPin(p, name, col, row)
+    const used = new Set<string>()
+    s.wires.forEach(w => { used.add(w.a); used.add(w.b) })
+    s.parts.filter(x => x.id !== id).forEach(x => legNodes(x).forEach(l => used.add(l.node)))
+    if (!legsValid(np) || used.has(target)) return false
     if (s.powered) get().toast('warn', 'You are re-plugging while the Pi is powered.')
     get().snap(); set({ parts: s.parts.map(x => (x.id === id ? np : x)) }); persist(get()); get().recompute(); return true
   },

@@ -162,6 +162,8 @@ text.chip.faint { fill: #8a8a8a; font-size: 6.5px; }
 .pin-tiny { font-family: var(--mono); font-size: 6.5px; fill: #b8bdb9; }
 .part { cursor: grab; } .part.is-dragging { cursor: grabbing; opacity: .85; }
 .part.is-selected { filter: drop-shadow(0 0 3px var(--gold)); }
+.lead-handle { fill: transparent; stroke: none; cursor: grab; pointer-events: all; touch-action: none; }
+.lead-handle.is-visible { fill: var(--gold); fill-opacity: .38; stroke: var(--gold); stroke-width: 1.5; }
 .btn-cap { cursor: pointer; }
 .wire { cursor: pointer; } .wire:hover path:nth-child(2) { stroke-width: 5.2; } .wire.is-selected path:nth-child(2) { filter: drop-shadow(0 0 3px #fff); }
 .power-port { cursor: pointer; }

@@ -3,7 +3,7 @@ import '@wokwi/elements'
 import { useBench } from '../sim/store'
 import { HEADER } from '../sim/pins'
 import { Mod, modulePos, setModulePos, saveLayout, applySavedLayout, resetLayout, isDefaultLayout, isPiRotated, piTransform, PI, MM, HDR, PITCH, BB, BB_W, BB_H, ROWS, Row, VIEW, headerXY, holeXY, holeId, nodeXY, nearestHole, LCD_POS, KEYPAD_POS, lcdPinXY, keypadPinXY, isRail } from '../sim/layout'
-import { Part, legs, LCD_PINS, KEYPAD_PINS } from '../sim/parts'
+import { Part, legs, movePartTo, moveTerminalPin, LCD_PINS, KEYPAD_PINS } from '../sim/parts'
 import { lcdLines } from '../sim/lcd'
 import { diagnose } from '../sim/diagnose'
 
@@ -14,6 +14,7 @@ export function Canvas() {
   const svg = useRef<SVGSVGElement>(null)
   const [mouse, setMouse] = useState<{ x: number; y: number } | null>(null)
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number; col: number; row: Row } | null>(null)
+  const [leadDrag, setLeadDrag] = useState<{ id: string; name: string; col: number; row: Row } | null>(null)
   const [hover, setHover] = useState<string | null>(null)
   useState(() => { applySavedLayout(); return 0 })        // restore your module positions before the first draw
   const [, bumpLayout] = useState(0)
@@ -94,6 +95,13 @@ export function Canvas() {
   const pt = (e: { clientX: number; clientY: number }) => {
     const m = svg.current!.getScreenCTM()!.inverse(); const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m); return { x: p.x, y: p.y }
   }
+  const startLeadDrag = (e: React.PointerEvent, p: Part, name: string) => {
+    e.stopPropagation(); e.preventDefault()
+    const leg = legs(p).find(l => l.name === name); if (!leg) return
+    useBench.setState({ selected: p.id, pending: null })
+    setLeadDrag({ id: p.id, name, col: leg.col, row: leg.row })
+    ;(e.currentTarget as SVGElement).setPointerCapture(e.pointerId)
+  }
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.closest('.xterm, .cm-editor, input, textarea')) return
@@ -112,6 +120,7 @@ export function Canvas() {
   const wired = useMemo(() => { const c = new Set<string>(); s.wires.forEach(w => { c.add(w.a); c.add(w.b) }); return c }, [s.wires])
 
   const onMove = (e: React.PointerEvent) => {
+    if (leadDrag) { const p = pt(e); const h = nearestHole(p.x, p.y); if (h) setLeadDrag({ ...leadDrag, col: h.col, row: h.row }); return }
     if (modDrag.current) { const p = pt(e); const d = modDrag.current; setModulePos(d.m, d.ox + p.x - d.sx, d.oy + p.y - d.sy); bumpLayout(n => n + 1); return }
     if (pan.current) {
       const u = 1 / svg.current!.getScreenCTM()!.a; const dx = (e.clientX - pan.current.sx) * u, dy = (e.clientY - pan.current.sy) * u
@@ -122,7 +131,10 @@ export function Canvas() {
     const p = pt(e); setMouse(p)
     if (drag) { const h = nearestHole(p.x - drag.dx, p.y - drag.dy); if (h) setDrag({ ...drag, col: h.col, row: h.row }) }
   }
-  const onUp = () => { if (pan.current?.moved) setCam(camRef.current); if (modDrag.current) { modDrag.current = null; saveLayout(); bumpLayout(n => n + 1) } if (pan.current) { if (!pan.current.moved) useBench.setState({ selected: null, pending: null }); pan.current = null } if (drag) { const ok = s.movePart(drag.id, drag.col, drag.row); if (!ok) s.toast('info', 'Those holes are taken or off the board — the part went back.'); setDrag(null) } }
+  const onUp = () => {
+    if (leadDrag) { const ok = s.moveTerminal(leadDrag.id, leadDrag.name, leadDrag.col, leadDrag.row); if (!ok) s.toast('info', 'Choose a free hole with enough space for the component.'); setLeadDrag(null); return }
+    if (pan.current?.moved) setCam(camRef.current); if (modDrag.current) { modDrag.current = null; saveLayout(); bumpLayout(n => n + 1) } if (pan.current) { if (!pan.current.moved) useBench.setState({ selected: null, pending: null }); pan.current = null } if (drag) { const ok = s.movePart(drag.id, drag.col, drag.row); if (!ok) s.toast('info', 'Those holes are taken or off the board — the part went back.'); setDrag(null) }
+  }
   const startDrag = (e: React.PointerEvent, p: Part) => {
     e.stopPropagation(); useBench.setState({ selected: p.id, pending: null })
     const a = holeXY(p.col, p.row); const m = pt(e); setDrag({ id: p.id, dx: m.x - a.x, dy: m.y - a.y, col: p.col, row: p.row })
@@ -134,6 +146,7 @@ export function Canvas() {
   const diagMap = useMemo(() => Object.fromEntries(diagnose(s).map(d => [d.id, d.status])), [s.parts, s.wires, s.result, s.gpio, s.powered, s.running, s.lcd, s.ledToggles]) // eslint-disable-line
   const pendingXY = s.pending ? nodeXY(s.pending) : null
   const lcd = s.parts.find(p => p.type === 'lcd'); const keypad = s.parts.find(p => p.type === 'keypad')
+  const selectedPart = s.parts.find(p => p.id === s.selected)
 
   return (
     <div className="canvas-wrap" onDragOver={e => { if (e.dataTransfer.types.includes('pibench/part')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy' } }}
@@ -174,8 +187,10 @@ export function Canvas() {
         {keypad && KEYPAD_PINS.map((n, i) => { const { x, y } = keypadPinXY(i); return <g key={n}><rect x={x - 6} y={y - 6} width={12} height={12} fill="#141414" /><text x={x} y={y + 18} className="silk dark" textAnchor="middle">{n}</text>{node(`t:keypad:${i}`, x, y, `Keypad ${n} (pin ${i + 1})`, 'node pin')}</g> })}
 
         {s.parts.filter(p => p.type !== 'lcd' && p.type !== 'keypad').map(p => {
-          const pp = drag?.id === p.id ? { ...p, col: drag.col, row: drag.row } : p
+          let pp = drag?.id === p.id ? movePartTo(p, drag.col, drag.row) : p
+          if (leadDrag?.id === p.id) pp = moveTerminalPin(pp, leadDrag.name, leadDrag.col, leadDrag.row)
           return <PartView key={p.id} p={pp} selected={s.selected === p.id} dragging={drag?.id === p.id} onDown={e => startDrag(e, p)}
+            onLeadDown={(e, name) => startLeadDrag(e, p, name)}
             on={s.result.leds[p.id]?.on} over={s.result.leds[p.id]?.overcurrent} segs={s.result.seg7[p.id]}
             pressed={s.pressed.has(p.id)} onPress={d => s.press(p.id, d)} tag={!s.powered ? undefined : p.type === 'led' && diagMap[p.id] === 'ok' ? (s.result.leds[p.id]?.on ? 'ok' : 'idle') : diagMap[p.id]} />
         })}
@@ -198,7 +213,7 @@ export function Canvas() {
         <button ref={zoomLabel} className="zoom-val" aria-label="Fit bench to view" title="Fit to view" onClick={fit}>{Math.round(camRef.current.k * 100)}%</button>
         <button aria-label="Zoom in" onClick={() => zoomAtFrac(0.5, 0.5, 1.25)}>+</button>
       </div>
-      <div className="canvas-hud" aria-live="polite">{hover ?? (s.pending ? 'Now click where the other end goes · Esc cancels' : 'Click a pin or hole to start a jumper · drag parts · drag empty space to pan · scroll to zoom · Del removes · R flips LED')}</div>
+      <div className="canvas-hud" aria-live="polite">{hover ?? (leadDrag ? 'Drop the component lead into a free breadboard hole' : s.pending ? 'Now click where the other end goes · Esc cancels' : selectedPart && (selectedPart.type === 'led' || selectedPart.type === 'resistor') ? 'Drag either metal lead to a free hole · drag the body to move both leads' : 'Click a pin or hole to start a jumper · drag parts · drag empty space to pan · scroll to zoom · Del removes · R flips LED')}</div>
     </div>
   )
 }
@@ -341,40 +356,48 @@ export function Breadboard({ onDragStart }: { onDragStart?: (e: React.PointerEve
   )
 }
 
-export function PartView({ p, selected, dragging, onDown, on, over, segs, pressed, onPress, tag }: { p: Part; selected: boolean; dragging: boolean; onDown: (e: React.PointerEvent) => void; on?: boolean; over?: boolean; segs?: boolean[]; pressed: boolean; onPress: (d: boolean) => void; tag?: 'ok' | 'idle' | 'fault' }) {
+export function PartView({ p, selected, dragging, onDown, onLeadDown, on, over, segs, pressed, onPress, tag }: { p: Part; selected: boolean; dragging: boolean; onDown: (e: React.PointerEvent) => void; onLeadDown: (e: React.PointerEvent, name: string) => void; on?: boolean; over?: boolean; segs?: boolean[]; pressed: boolean; onPress: (d: boolean) => void; tag?: 'ok' | 'idle' | 'fault' }) {
   const L = legs(p).map(l => ({ ...l, ...holeXY(l.col, l.row) }))
   const cls = `part${selected ? ' is-selected' : ''}${dragging ? ' is-dragging' : ''}`
   if (p.type === 'led') {
-    const [a, k] = L; const cx = (a.x + k.x) / 2; const color = p.color ?? '#ff3d2e'; const top = a.y - 46
+    const color = p.color ?? '#ff3d2e'
+    const raw = p.pins?.length === 2 ? p.pins : [{ col: p.col, row: p.row }, { col: p.col + 1, row: p.row }]
+    const p0 = holeXY(raw[0].col, raw[0].row), p1 = holeXY(raw[1].col, raw[1].row)
+    const dx = p1.x - p0.x, dy = p1.y - p0.y, dist = Math.hypot(dx, dy)
+    const angle = Math.atan2(dy, dx) * 180 / Math.PI, mx = (p0.x + p1.x) / 2, my = (p0.y + p1.y) / 2
+    const ax = p.flipped ? dist / 2 : -dist / 2, kx = -ax
     return (
-      <g className={cls} onPointerDown={onDown} style={{ color }}>
-        <rect x={a.x - 1} y={top + 26} width={2} height={a.y - top - 26} fill="url(#leg)" />
-        <path d={`M${k.x} ${k.y} V${top + 34} L${k.x - 2} ${top + 30} V${top + 26}`} stroke="url(#leg)" strokeWidth={2} fill="none" />
-        {on && <circle cx={cx} cy={top + 12} r={over ? 46 : 38} fill={color} opacity=".55" filter="url(#bloom)" className="led-halo" />}
-        {on && <circle cx={cx} cy={top + 12} r={18} fill={color} opacity=".9" filter="url(#bloom)" />}
-        <path d={`M${cx - 10} ${top + 26} V${top + 10} a10 10 0 0 1 20 0 V${top + 26} z`} fill={color} />
-        {!on && <path d={`M${cx - 10} ${top + 26} V${top + 10} a10 10 0 0 1 20 0 V${top + 26} z`} fill="#000" opacity=".55" />}
-        <path d={`M${cx - 10} ${top + 26} V${top + 10} a10 10 0 0 1 20 0 V${top + 26} z`} fill="url(#domeHi)" />
-        {on && <ellipse cx={cx} cy={top + 12} rx={6.5} ry={8} fill="#fff" opacity=".85" />}
-        <rect x={cx - 12} y={top + 25} width={24} height={4} rx={1} fill={color} />
-        <rect x={cx - 12} y={top + 25} width={24} height={4} rx={1} fill="#000" opacity=".25" />
-        <rect x={cx + 9} y={top + 25} width={3} height={4} fill="#000" opacity=".35" />
-        <text x={a.x} y={a.y + 13} className="leg-label" textAnchor="middle">+</text><text x={k.x} y={k.y + 13} className="leg-label" textAnchor="middle">−</text>
-        {tag && <g pointerEvents="none"><rect x={cx - 15} y={a.y + 17} width={30} height={12} rx={6} className={`ptag ${tag}`} /><text x={cx} y={a.y + 25.5} className={`ptag-t ${tag}`} textAnchor="middle">{tag === 'ok' ? 'ON' : tag === 'fault' ? 'FIX' : 'OFF'}</text></g>}
+      <g className={cls} onPointerDown={onDown} style={{ color }} transform={`translate(${mx} ${my}) rotate(${angle})`}>
+        <rect x={ax - 1} y={-20} width={2} height={20} fill="url(#leg)" />
+        <path d={`M${kx} 0 V-12 L${kx - 2} -16 V-20`} stroke="url(#leg)" strokeWidth={2} fill="none" />
+        {on && <circle cx={0} cy={-34} r={over ? 46 : 38} fill={color} opacity=".55" filter="url(#bloom)" className="led-halo" />}
+        {on && <circle cx={0} cy={-34} r={18} fill={color} opacity=".9" filter="url(#bloom)" />}
+        <path d="M-10 -20 V-36 a10 10 0 0 1 20 0 V-20 z" fill={color} />
+        {!on && <path d="M-10 -20 V-36 a10 10 0 0 1 20 0 V-20 z" fill="#000" opacity=".55" />}
+        <path d="M-10 -20 V-36 a10 10 0 0 1 20 0 V-20 z" fill="url(#domeHi)" />
+        {on && <ellipse cx={0} cy={-34} rx={6.5} ry={8} fill="#fff" opacity=".85" />}
+        <rect x={-12} y={-21} width={24} height={4} rx={1} fill={color} />
+        <rect x={-12} y={-21} width={24} height={4} rx={1} fill="#000" opacity=".25" />
+        <rect x={9} y={-21} width={3} height={4} fill="#000" opacity=".35" />
+        <text x={ax} y={13} className="leg-label" textAnchor="middle">+</text><text x={kx} y={13} className="leg-label" textAnchor="middle">−</text>
+        {tag && <g pointerEvents="none"><rect x={-15} y={18} width={30} height={12} rx={6} className={`ptag ${tag}`} /><text x={0} y={26.5} className={`ptag-t ${tag}`} textAnchor="middle">{tag === 'ok' ? 'ON' : tag === 'fault' ? 'FIX' : 'OFF'}</text></g>}
+        {[['A', ax], ['K', kx]].map(([name, x]) => <circle key={name as string} className={`lead-handle${selected ? ' is-visible' : ''}`} cx={x as number} cy={0} r={9} onPointerDown={e => onLeadDown(e, name as string)} />)}
       </g>)
   }
   if (p.type === 'resistor') {
-    const [a, b] = L; const ohms = p.ohms ?? 330; const by = a.y - 14
+    const [a, b] = L; const ohms = p.ohms ?? 330
     const bands = ohms === 220 ? ['#d33', '#d33', '#7a4a1f'] : ohms === 1000 ? ['#7a4a1f', '#111', '#d33'] : ohms === 10000 ? ['#7a4a1f', '#111', '#e8862a'] : ['#e8862a', '#e8862a', '#7a4a1f']
-    const l = a.x + 11, r = b.x - 11
+    const dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy), angle = Math.atan2(dy, dx) * 180 / Math.PI
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, left = -dist / 2, right = dist / 2, l = -21, r = 21, by = -14
     return (
-      <g className={cls} onPointerDown={onDown}>
-        <path d={`M${a.x} ${a.y} V${by} H${b.x} V${b.y}`} stroke="url(#leg)" strokeWidth={1.8} fill="none" />
+      <g className={cls} onPointerDown={onDown} transform={`translate(${mx} ${my}) rotate(${angle})`}>
+        <path d={`M${left} 0 V${by} H${l} M${right} 0 V${by} H${r}`} stroke="url(#leg)" strokeWidth={1.8} fill="none" />
         <path d={`M${l} ${by - 6} q5 -2 10 0 h${r - l - 20} q5 -2 10 0 q3 6 0 12 q-5 2 -10 0 h-${r - l - 20} q-5 2 -10 0 q-3 -6 0 -12z`} fill="url(#resBody)" stroke="#8a6d3d" strokeWidth=".6" />
         {bands.map((c, i) => <rect key={i} x={l + 9 + i * 7} y={by - 6.5} width={3.6} height={13} fill={c} />)}
         <rect x={r - 12} y={by - 6.5} width={3.6} height={13} fill="#c9a23a" />
         <path d={`M${l + 4} ${by - 3.5} H${r - 4}`} stroke="#fff" strokeOpacity=".45" strokeWidth="1.4" strokeLinecap="round" />
-        <text x={(a.x + b.x) / 2} y={a.y + 13} className="leg-label" textAnchor="middle">{ohms >= 1000 ? ohms / 1000 + 'k' : ohms} Ω</text>
+        <text x={0} y={15} className="leg-label" textAnchor="middle">{ohms >= 1000 ? ohms / 1000 + 'k' : ohms} Ω</text>
+        {[['1', left], ['2', right]].map(([name, x]) => <circle key={name as string} className={`lead-handle${selected ? ' is-visible' : ''}`} cx={x as number} cy={0} r={9} onPointerDown={e => onLeadDown(e, name as string)} />)}
       </g>)
   }
   if (p.type === 'button') {

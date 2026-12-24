@@ -126,14 +126,14 @@ export default function Bench() {
                     <PartIcon t={t} /><span><b>{PART_META[t].label}</b><small>{PART_META[t].note}</small></span>
                   </button>))}
               </div>
-              <p className="muted small">Drag a part onto the breadboard — or click it to drop it in the first free spot.</p>
+              <p className="muted small">Drag a part onto the breadboard — or click it to drop it in the first free spot. Drag either metal lead on the LED or resistor to choose its hole.</p>
               <h4>Starter files</h4>
               <p className="muted">Copies the lab's template into <code>~/labN</code> so you can open it with nano.</p>
               <div className="row-wrap">{LABS.map(([lab]) => <button key={lab} className="chip" onClick={() => { const sh = shellRef.current; const dir = `/home/micro/${lab}`; if (!sh.node(dir)) sh.exec(`mkdir ${dir}`); sh.writeFile(`${dir}/${CODE[lab].file}`, CODE[lab].starter); s.toast('info', `~/${lab}/${CODE[lab].file} is ready`) }}><FileCode2 size={13} /> {CODE[lab].file}</button>)}</div>
               <h4>How to wire</h4>
               <ul className="howto">
                 <li>Click a header pin, then a breadboard hole — that is one jumper.</li>
-                <li>Drag a part to move it. Its legs snap into holes.</li>
+                <li>Drag a part body to move it; drag each LED or resistor lead to a free hole.</li>
                 <li>Click a wire or part, then <kbd>Del</kbd> to unplug it. <kbd>R</kbd> flips an LED.</li>
                 <li>Holes a–e in one column are joined; so are f–j. The gap splits them.</li>
               </ul>
